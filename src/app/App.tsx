@@ -577,7 +577,8 @@ export function App() {
         measuring={measurement.enabled}
         onMeasure={() => setMeasurement((current) => ({ ...current, enabled: !current.enabled }))} />
       {measurement.enabled && state.drawing.format !== "pdf" ? <MeasurementPanel settings={measurement} limited={measurementLimited}
-        units={units} onUnits={setUnits} feedback={measurementFeedback}
+        units={units} feedback={measurementFeedback}
+        onDisplayUnit={(display) => setUnits((current) => measurementUnits(current.source, display))}
         onSettings={(settings) => { setMeasurement(settings); setMeasurementFeedback(null); }}
       /> : null}
       {libraryNotice && (

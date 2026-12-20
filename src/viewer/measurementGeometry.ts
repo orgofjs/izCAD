@@ -4,9 +4,19 @@ import type { DrawingBounds, DrawingPoint } from "./savedView";
 
 export type MeasurementMode = "distance" | "path" | "area" | "angle" | "object";
 export const MAX_MEASUREMENT_POINTS = 256;
-export const physicalUnits = ["mm", "cm", "m", "in", "ft"] as const;
-export type MeasurementUnit = "drawing" | (typeof physicalUnits)[number];
-export type MeasurementUnits = { source: MeasurementUnit; display: MeasurementUnit };
+// Array indices are the INSUNITS codes saved in the drawing header.
+const drawingUnits = [
+  "drawing", "in", "ft", "mi", "mm", "cm", "m", "km", "µin", "mil", "yd",
+  "Å", "nm", "µm", "dm", "dam", "hm", "Gm", "au", "ly", "pc",
+  "ftUS", "inUS", "ydUS", "miUS",
+] as const;
+export type MeasurementUnit = (typeof drawingUnits)[number];
+export type MeasurementUnits = { readonly source: MeasurementUnit; readonly display: MeasurementUnit };
+const commonUnits: readonly MeasurementUnit[] = ["mm", "cm", "m", "in", "ft"];
+export function displayUnits(source: MeasurementUnit): readonly MeasurementUnit[] {
+  if (source === "drawing") return [source];
+  return commonUnits.includes(source) ? commonUnits : [source, ...commonUnits];
+}
 export type SnapPoint = DrawingPoint & { kind: "endpoint" | "midpoint" | "center" };
 export type MeasurableEntity = {
   kind: string;
@@ -99,13 +109,20 @@ export function measuredAngle(points: readonly DrawingPoint[]): number | null {
 }
 export function unitFromInsunits(code: unknown): MeasurementUnit {
   if (typeof code !== "number" && (typeof code !== "string" || !/^\d+$/.test(code.trim()))) return "drawing";
-  return ({ 1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m" } as Record<number, MeasurementUnit>)[Number(code)] ?? "drawing";
+  return drawingUnits[Number(code)] ?? "drawing";
 }
-/** Keep an existing conversion target when correcting the drawing scale. */
 export function measurementUnits(source: MeasurementUnit, display: MeasurementUnit = source): MeasurementUnits {
   return { source, display: source === "drawing" || display === "drawing" ? source : display };
 }
-export const UNIT_METERS: Record<MeasurementUnit, number> = { drawing: 1, mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048 };
+const surveyFoot = 1200 / 3937;
+const astronomicalUnit = 149_597_870_700;
+const UNIT_METERS: Record<MeasurementUnit, number> = {
+  drawing: 1, in: 0.0254, ft: 0.3048, mi: 1609.344, mm: 0.001, cm: 0.01, m: 1, km: 1000,
+  "µin": 2.54e-8, mil: 2.54e-5, yd: 0.9144, "Å": 1e-10, nm: 1e-9, "µm": 1e-6,
+  dm: 0.1, dam: 10, hm: 100, Gm: 1e9, au: astronomicalUnit, ly: 9_460_730_472_580_800,
+  pc: astronomicalUnit * 648_000 / Math.PI,
+  ftUS: surveyFoot, inUS: surveyFoot / 12, ydUS: surveyFoot * 3, miUS: surveyFoot * 5280,
+};
 export function convertMeasurement(value: number, source: MeasurementUnit, target: MeasurementUnit, area = false): number {
   const ratio = source === "drawing" || target === "drawing" ? 1 : UNIT_METERS[source] / UNIT_METERS[target];
   return value * (area ? ratio * ratio : ratio);

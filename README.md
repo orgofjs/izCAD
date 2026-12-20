@@ -53,10 +53,12 @@ içeriğini değiştirme, not ekleme veya düzenlenmiş CAD dosyası kaydetme ö
 yoktur. PDF üzerinde ölçüm yapılmaz. Çizim Kitaplığı özgün DXF/DWG/PDF ve arşiv
 dosyalarını cihazda saklar; arşivden yalnızca desteklenen CAD/PDF dosyaları çıkarılır.
 Şifreli veya çok parçalı arşivler ve şifreli PDF bu sürümde desteklenmez.
-Ölçüm panelinde **Çizim birimi** dosyadaki bir koordinatın ölçeğini,
-**Gösterim birimi** ise sonuçta kullanılacak birimi belirler. Birim dosyada
-tanımlı değilse önce gerçek çizim birimini seçin. Yanlış bir ölçek seçimi
-ölçümün tamamını etkiler. 3.000 × 4.000 mm bir dikdörtgeni metre cinsinden
+Ölçüm panelinde **Çizim birimi** DXF veya DWG dosyasındaki `INSUNITS`
+değerinden okunur ve değiştirilemez. **Gösterim birimi** her dosya açılışında
+aynı birimle başlar. Örneğin santimetre ile kaydedilmiş bir çizimde 300 cm'yi
+3 m olarak görmek için gösterim birimini metreye çevirin. Dosyanın birimi
+belirlenemiyorsa ölçüler dönüştürülmeden gösterilir.
+3.000 × 4.000 mm bir dikdörtgeni metre cinsinden
 ölçtüğünüzde köşegen 5 m, çevre 14 m ve alan 12 m² olmalıdır. Açı her zaman
 dereceyle gösterilir. Panel açıkken **Ekrana sığdır** çizimi boş alana yerleştirir.
 Elips ve eşit olmayan ölçekle dönüştürülmüş eğriler yaklaşık olarak işaretlenir.
@@ -194,9 +196,11 @@ drawings, add annotations or save modified CAD files. PDFs have no measurement
 tools. The library keeps original DXF/DWG/PDF and archive files on the device;
 archive extraction imports supported CAD/PDF documents only. Encrypted or
 multipart archives and password-protected PDFs are not supported in this version.
-**Drawing unit** specifies the scale of the file coordinates. **Show in** controls
-the output unit. If the file has no known unit, select the actual drawing unit
-before converting. A 3,000 × 4,000 mm rectangle should have a diagonal of 5 m,
+**Drawing unit** is read from the DXF or DWG file's `INSUNITS` header and is
+read-only. **Show in** defaults to that unit each time you open a file.
+For example, choose metres to display 300 cm as 3 m. If the file has no
+recognized unit, measurements stay in drawing units without conversion.
+A 3,000 × 4,000 mm rectangle should have a diagonal of 5 m,
 a perimeter of 14 m and an area of 12 m². Angles are in degrees. With the
 measurement panel open, **Fit to screen** uses the remaining drawing area.
 Ellipse lengths and

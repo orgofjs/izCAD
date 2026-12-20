@@ -3,6 +3,7 @@ import DxfParser from "dxf-viewer/src/parser/DxfParser.js";
 import { DrawingViewer } from "./DrawingViewer";
 import { buildMeasurementGeometry, convertMeasurement, distance } from "./measurementGeometry";
 import { registerSavedDrawingView } from "./savedView";
+import * as dwg from "../dwg/convertDwg";
 
 const state = vi.hoisted(() => ({
   hasRenderer: true,
@@ -230,6 +231,16 @@ describe("drawing viewer lifecycle", () => {
     expect(frame).toHaveBeenCalledOnce();
     viewer.destroy();
     expect(cancel).toHaveBeenCalledWith(12);
+  });
+
+  it.each([[5, "cm"], [0, "drawing"]] as const)("prioritizes DWG INSUNITS %i over the exported DXF", async (code, unit) => {
+    vi.spyOn(dwg, "getSavedDwgInsunits").mockReturnValue(code);
+    const geometry = buildMeasurementGeometry({ header: { $INSUNITS: 4 } });
+    state.load.mockImplementation(async () => { state.current.parsedDxf = { izcadMeasurement: geometry }; });
+    const viewer = new DrawingViewer({} as HTMLElement);
+    await viewer.load(new File(["0\nEOF\n"], "converted.dxf"), vi.fn());
+    expect(viewer.getMeasurementGeometry().units).toBe(unit);
+    viewer.destroy();
   });
 
   it("uses a compact index without retaining the full source document", async () => {

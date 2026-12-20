@@ -6,6 +6,7 @@ import {
   type ViewerCommand,
 } from "../types/drawing";
 import { detectDxfEncoding } from "./dxfEncoding";
+import { getSavedDwgInsunits } from "../dwg/convertDwg";
 import { validateDrawingFileSize } from "../files/fileTypes";
 import {
   getSavedDrawingView,
@@ -19,7 +20,7 @@ import {
   measurementFit,
 } from "./viewerLayout";
 import {
-  nearestEntity, nearestSnap,
+  nearestEntity, nearestSnap, unitFromInsunits,
   type MeasurementGeometry, type MeasurementSettings,
   type MeasurableEntity, type SnapPoint,
 } from "./measurementGeometry";
@@ -216,6 +217,9 @@ export class DrawingViewer {
       }
       const retained = (this.viewer as unknown as { parsedDxf?: { izcadMeasurement?: MeasurementGeometry } }).parsedDxf;
       this.geometry = retained?.izcadMeasurement ?? { units: "drawing", entities: [], snaps: [], limited: false, completeBounds: false, fitBounds: [], fitCompleteBounds: false };
+      // The original header takes precedence even when the DWG explicitly says unitless (0).
+      const insunits = getSavedDwgInsunits(file);
+      if (insunits !== undefined) this.geometry.units = unitFromInsunits(insunits);
       (this.viewer as unknown as { parsedDxf: unknown }).parsedDxf = null;
       if (!this.applySavedView()) {
         this.fit(true);

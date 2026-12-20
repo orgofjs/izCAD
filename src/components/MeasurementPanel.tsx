@@ -1,7 +1,7 @@
 import { useI18n } from "../i18n/I18nProvider";
 import { CloseIcon } from "./Icons";
 import {
-  convertMeasurement, MAX_MEASUREMENT_POINTS, measuredAngle, measurementUnits, pathLength, physicalUnits, polygonArea,
+  convertMeasurement, displayUnits, MAX_MEASUREMENT_POINTS, measuredAngle, pathLength, polygonArea,
   type MeasurementSettings, type MeasurementUnit, type MeasurementUnits,
 } from "../viewer/measurementGeometry";
 
@@ -11,7 +11,7 @@ type Props = {
   units: MeasurementUnits;
   feedback: string | null;
   onSettings(settings: MeasurementSettings): void;
-  onUnits(units: MeasurementUnits): void;
+  onDisplayUnit(unit: MeasurementUnit): void;
 };
 
 const modes = [
@@ -30,7 +30,7 @@ function formatNumber(value: number, locale: string, decimals = 3): string {
   return new Intl.NumberFormat(locale, precision).format(value);
 }
 
-export function MeasurementPanel({ settings, limited, units, feedback, onSettings, onUnits }: Props) {
+export function MeasurementPanel({ settings, limited, units, feedback, onSettings, onDisplayUnit }: Props) {
   const { t, locale } = useI18n();
   const { mode, points, entity } = settings;
   const { source, display } = units;
@@ -83,16 +83,15 @@ export function MeasurementPanel({ settings, limited, units, feedback, onSetting
       <div className="measurement-options">
         {mode !== "angle" && <>
           <label>{t("drawingUnitLabel")}
-            <select value={source} onChange={(e) => onUnits(measurementUnits(e.target.value as MeasurementUnit, display))}>
-              <option value="drawing">{t("unknownUnit")}</option>
-              {physicalUnits.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+            <select disabled value={source}>
+              <option value={source}>{source === "drawing" ? t("unknownUnit") : source}</option>
             </select>
           </label>
           <label>{t("displayUnitLabel")}
-            <select disabled={source === "drawing"} value={display} onChange={(e) => onUnits(measurementUnits(source, e.target.value as MeasurementUnit))}>
-              {source === "drawing"
-                ? <option value="drawing">{t("drawingUnit")}</option>
-                : physicalUnits.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+            <select disabled={source === "drawing"} value={display} onChange={(e) => onDisplayUnit(e.target.value as MeasurementUnit)}>
+              {displayUnits(source).map((unit) => (
+                <option key={unit} value={unit}>{unit === "drawing" ? t("drawingUnit") : unit}</option>
+              ))}
             </select>
           </label>
         </>}

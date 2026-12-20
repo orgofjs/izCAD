@@ -4,6 +4,7 @@ import { selectInitialDrawingBounds } from "./initialView";
 import {
   buildMeasurementGeometry,
   convertMeasurement,
+  displayUnits,
   distance,
   installMeasurementPreparation,
   measuredAngle,
@@ -62,16 +63,31 @@ describe("measurement calculations", () => {
     expect(unitFromInsunits([4])).toBe("drawing");
   });
 
-  it("preserves the selected target when correcting a drawing unit and resets it for unscaled drawings", () => {
-    const initial = measurementUnits("drawing");
-    const scaled = measurementUnits("mm", initial.display);
-    expect(scaled).toEqual({ source: "mm", display: "mm" });
-    const converted = measurementUnits(scaled.source, "m");
-    const corrected = measurementUnits("cm", converted.display);
-    expect(corrected).toEqual({ source: "cm", display: "m" });
-    expect(convertMeasurement(100, corrected.source, corrected.display)).toBe(1);
-    expect(measurementUnits("drawing", corrected.display)).toEqual(initial);
-    expect(measurementUnits("in")).toEqual({ source: "in", display: "in" });
+  it.each([[5, "cm"], [4, "mm"], [0, "drawing"], [25, "drawing"], [null, "drawing"]])(
+    "defaults both units from DXF INSUNITS %s without guessing from MEASUREMENT or LUNITS",
+    (code, expected) => {
+      const source = [
+        "0", "SECTION", "2", "HEADER", "9", "$MEASUREMENT", "70", "1", "9", "$LUNITS", "70", "2",
+        ...(code === null ? [] : ["9", "$INSUNITS", "70", String(code)]),
+        "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES", "0", "ENDSEC", "0", "EOF", "",
+      ].join("\n");
+      const geometry = buildMeasurementGeometry(new DxfParser().parseSync(source));
+      expect(measurementUnits(geometry.units)).toEqual({ source: expected, display: expected });
+    },
+  );
+
+  it("offers the original drawing unit even for uncommon INSUNITS codes", () => {
+    for (let code = 1; code <= 24; code++) {
+      const unit = unitFromInsunits(code);
+      expect(unit).not.toBe("drawing");
+      expect(displayUnits(unit)).toContain(unit);
+      expect(convertMeasurement(1, unit, unit)).toBe(1);
+    }
+    expect(convertMeasurement(1, unitFromInsunits(7), "m", true)).toBe(1_000_000);
+    expect(convertMeasurement(1, unitFromInsunits(14), "cm")).toBe(10);
+    expect(convertMeasurement(3937, unitFromInsunits(21), "m")).toBeCloseTo(1200, 8);
+    expect(displayUnits("drawing")).toEqual(["drawing"]);
+    expect(measurementUnits("drawing", "m").display).toBe("drawing");
   });
 
   it("measures angles with the middle point as the vertex and handles degenerate arms", () => {

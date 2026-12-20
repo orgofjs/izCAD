@@ -10,6 +10,7 @@ import {
   type SavedDwgLayerStates,
 } from "../dwg/layerVisibility";
 import { annotateDxfXclips } from "../dwg/xclipMetadata";
+import type { DwgConversionResult } from "../dwg/convertDwg";
 import { MAX_DRAWING_FILE_BYTES } from "../files/fileTypes";
 import type {
   AppErrorCode,
@@ -27,11 +28,9 @@ type DwgRequest = {
   baseUrl: string;
 };
 
-type DwgSuccess = {
+type DwgSuccess = DwgConversionResult & {
   id: number;
   status: "success";
-  output: ArrayBuffer;
-  savedView: SavedDrawingView | null;
 };
 
 type DwgFailure = {
@@ -52,6 +51,7 @@ type LibreDwgFileSystem = {
 type LibreDwgModule = {
   FS: LibreDwgFileSystem;
   dwg_abandon(data: number): void;
+  dwg_dynapi_header_value(data: number, field: string): { success: boolean; data?: unknown } | null;
   dwg_dynapi_entity_value(
     object: number,
     field: string,
@@ -172,7 +172,20 @@ function dynapiPoint(
 type SavedDwgMetadata = {
   layerStates: SavedDwgLayerStates | null;
   savedView: SavedDrawingView | null;
+  insunits: number | null;
 };
+
+function readInsunits(runtime: LibreDwgModule, data: number): number | null {
+  try {
+    const field = runtime.dwg_dynapi_header_value(data, "INSUNITS");
+    if (field?.success && typeof field.data === "number" && Number.isInteger(field.data)) {
+      return field.data;
+    }
+  } catch {
+    // Header access may be unavailable. Keep the exported DXF unit in that case.
+  }
+  return null;
+}
 
 function readSavedDwgMetadata(
   runtime: LibreDwgModule,
@@ -181,6 +194,7 @@ function readSavedDwgMetadata(
   const layerType = 51;
   const viewportType = 65;
   let data = 0;
+  let insunits: number | null = null;
 
   try {
     const result = runtime.dwg_read_file(inputPath);
@@ -190,9 +204,11 @@ function readSavedDwgMetadata(
       return {
         layerStates: null,
         savedView: null,
+        insunits: null,
       };
     }
 
+    insunits = readInsunits(runtime, data);
     const states = new Map<string, SavedDwgLayerState>();
     let savedView: SavedDrawingView | null = null;
     let activeViewportView: SavedDrawingView | null = null;
@@ -280,11 +296,13 @@ function readSavedDwgMetadata(
     return {
       layerStates: states.size > 0 ? states : null,
       savedView: activeViewportView ?? savedView,
+      insunits,
     };
   } catch {
     return {
       layerStates: null,
       savedView: null,
+      insunits,
     };
   } finally {
     if (data) {
@@ -355,10 +373,7 @@ async function loadRuntime(
 async function convertWithLibreDwg(
   input: ArrayBuffer,
   baseUrl: string,
-): Promise<{
-  output: ArrayBuffer;
-  savedView: SavedDrawingView | null;
-}> {
+): Promise<DwgConversionResult> {
   const diagnostic = inspectDwgInput(input);
   let nativeError = "";
   const runtime = await loadRuntime(
@@ -432,6 +447,7 @@ async function convertWithLibreDwg(
     return {
       output: outputBuffer,
       savedView: savedMetadata.savedView,
+      insunits: savedMetadata.insunits,
     };
   } catch (error) {
     if (error instanceof DwgWorkerError) {
@@ -456,17 +472,16 @@ workerScope.onmessage = async (event: MessageEvent<DwgRequest>) => {
   const { id, input, baseUrl } = event.data;
 
   try {
-    const { output, savedView } = await convertWithLibreDwg(
+    const result = await convertWithLibreDwg(
       input,
       baseUrl,
     );
     const response: DwgSuccess = {
       id,
       status: "success",
-      output,
-      savedView,
+      ...result,
     };
-    workerScope.postMessage(response, [output]);
+    workerScope.postMessage(response, [result.output]);
   } catch (error) {
     const failure =
       error instanceof DwgWorkerError

@@ -13,13 +13,19 @@ import {
   type SavedDrawingView,
 } from "../viewer/savedView";
 
+export type DwgConversionResult = {
+  output: ArrayBuffer;
+  savedView: SavedDrawingView | null;
+  insunits: number | null;
+};
+
+const savedUnits = new WeakMap<File, number>();
+export function getSavedDwgInsunits(file: File): number | undefined {
+  return savedUnits.get(file);
+}
+
 type DwgWorkerResponse =
-  | {
-      id: number;
-      status: "success";
-      output: ArrayBuffer;
-      savedView: SavedDrawingView | null;
-    }
+  | (DwgConversionResult & { id: number; status: "success" })
   | {
       id: number;
       status: "error";
@@ -38,10 +44,7 @@ function abortError(): DOMException {
 function runConversionWorker(
   input: ArrayBuffer,
   signal?: AbortSignal,
-): Promise<{
-  output: ArrayBuffer;
-  savedView: SavedDrawingView | null;
-}> {
+): Promise<DwgConversionResult> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(abortError());
@@ -107,10 +110,7 @@ function runConversionWorker(
           reject(new AppError("DWG_EXPORT_FAILED", "The DWG worker returned an empty drawing."));
           return;
         }
-        resolve({
-          output: response.output,
-          savedView: response.savedView,
-        });
+        resolve(response);
       } else {
         reject(
           new AppError(
@@ -177,7 +177,7 @@ export async function convertDwgToDxf(
       }
       throw new AppError("FILE_READ_FAILED", "The DWG file could not be read.", { cause: error });
     }
-    const { output, savedView } = await runConversionWorker(
+    const { output, savedView, insunits } = await runConversionWorker(
       input,
       signal,
     );
@@ -195,6 +195,7 @@ export async function convertDwgToDxf(
       },
     );
     registerSavedDrawingView(renderFile, savedView);
+    if (insunits !== null) savedUnits.set(renderFile, insunits);
     return renderFile;
   } catch (error) {
     if (

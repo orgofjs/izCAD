@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { convertDwgToDxf } from "./convertDwg";
+import { convertDwgToDxf, getSavedDwgInsunits } from "./convertDwg";
 import { getSavedDrawingView } from "../viewer/savedView";
 import { MAX_DRAWING_FILE_BYTES } from "../files/fileTypes";
 
@@ -23,11 +23,12 @@ class FakeWorker {
     this.request = request;
   }
 
-  succeed(output = new TextEncoder().encode("0\nSECTION\n0\nEOF\n").buffer): void {
+  succeed(output = new TextEncoder().encode("0\nSECTION\n0\nEOF\n").buffer, insunits: number | null = null): void {
     this.onmessage?.({ data: {
       id: this.request!.id,
       status: "success",
       output,
+      insunits,
       savedView: { center: { x: 20, y: 30 }, viewHeight: 40 },
     } } as MessageEvent);
   }
@@ -63,8 +64,18 @@ describe("DWG conversion worker lifecycle", () => {
     const output = await result;
     expect(output.name).toBe("drawing.dxf");
     expect(getSavedDrawingView(output)?.center).toEqual({ x: 20, y: 30 });
+    expect(getSavedDwgInsunits(output)).toBeUndefined();
     expect(worker.terminate).toHaveBeenCalledOnce();
     expect(worker.onmessage).toBeNull();
+  });
+
+  it.each([0, 5])("keeps INSUNITS %i specific to the converted file", async (insunits) => {
+    const result = convertDwgToDxf(drawing());
+    await waitForWorker();
+    FakeWorker.current.succeed(undefined, insunits);
+    const output = await result;
+    expect(getSavedDwgInsunits(output)).toBe(insunits);
+    expect(getSavedDwgInsunits(new File([], output.name))).toBeUndefined();
   });
 
   it("does not read a drawing when the conversion is already cancelled", async () => {

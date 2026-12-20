@@ -14,7 +14,7 @@ function render(
     <I18nProvider>
       <MeasurementPanel
         settings={{ enabled: true, snapping: true, points: [], entity: null, ...settings }}
-        units={units} limited={false} feedback={null} onSettings={vi.fn()} onUnits={vi.fn()}
+        units={units} limited={false} feedback={null} onSettings={vi.fn()} onDisplayUnit={vi.fn()}
       />
     </I18nProvider>,
   );
@@ -41,10 +41,21 @@ describe("measurement panel", () => {
     expect(html).toContain("Area: 144 in²");
   });
 
+  it("locks the saved drawing unit and allows conversions only in the display selector", () => {
+    const settings = { mode: "distance" as const, points: [{ x: 0, y: 0 }, { x: 300, y: 0 }] };
+    const html = render(settings, measurementUnits("cm"));
+    expect(html).toContain("300 cm");
+    expect(html).toMatch(/<select disabled=""><option value="cm" selected="">cm<\/option><\/select>/);
+    expect(html.match(/<select>/g)).toHaveLength(1);
+    expect(html.match(/value="cm" selected/g)).toHaveLength(2);
+    expect(render(settings, measurementUnits("cm", "m"))).toContain("3 m");
+  });
+
   it("only displays raw units while the drawing scale is unknown", () => {
     const html = render({ mode: "distance", points: square.slice(0, 2) }, measurementUnits("drawing", "m"));
     expect(html).toContain("1 birim");
-    expect(html).toMatch(/<select [^>]*disabled/);
+    expect(html.match(/<select [^>]*disabled/g)).toHaveLength(2);
+    expect(html).toContain("Dosyanın birimi belirlenemedi");
     expect(html).not.toContain("1 m");
   });
 
