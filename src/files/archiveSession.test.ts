@@ -60,4 +60,16 @@ describe("archive worker lifecycle", () => {
     await rejected;
     expect(ArchiveWorker.latest.terminate).toHaveBeenCalledOnce();
   });
+
+  it("releases the session immediately when a message cannot be transferred", async () => {
+    const opened = openArchive(new File(["ZIP"], "plans.zip"));
+    const worker = ArchiveWorker.latest;
+    worker.reply({ entries: [] });
+    const session = await opened;
+    worker.postMessage = () => { throw new DOMException("cannot clone", "DataCloneError"); };
+    await expect(session.extract(["plan.pdf"])).rejects.toMatchObject({ code: "OPEN_FAILED" });
+    expect(session.closed).toBe(true);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

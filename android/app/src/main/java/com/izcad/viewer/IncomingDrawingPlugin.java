@@ -3,6 +3,7 @@ package com.izcad.viewer;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Parcelable;
@@ -51,8 +52,14 @@ public class IncomingDrawingPlugin extends Plugin {
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
-        Uri uri = getDrawingUri(intent);
-        if (uri == null || !isLocalUri(uri)) {
+        final Uri uri;
+        try {
+            uri = getDrawingUri(intent);
+            if (uri == null || !isGrantedDocument(uri)) {
+                return;
+            }
+        } catch (RuntimeException ignored) {
+            // An external sender may provide a malformed parcel or an invalid URI.
             return;
         }
 
@@ -214,10 +221,19 @@ public class IncomingDrawingPlugin extends Plugin {
         return null;
     }
 
-    private boolean isLocalUri(Uri uri) {
-        String scheme = uri.getScheme();
-        return ContentResolver.SCHEME_CONTENT.equals(scheme) ||
-        ContentResolver.SCHEME_FILE.equals(scheme);
+    private boolean isGrantedDocument(Uri uri) {
+        // Check an actual, document-specific read grant before even querying metadata.
+        // An exported activity must never open paths with the app's own privileges.
+        String authority = uri.getAuthority();
+        if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()) ||
+            authority == null || authority.isEmpty() ||
+            authority.equals(getContext().getPackageName() + ".fileprovider")) {
+            return false;
+        }
+        return getContext().checkUriPermission(
+            uri, android.os.Process.myPid(), android.os.Process.myUid(),
+            Intent.FLAG_GRANT_READ_URI_PERMISSION
+        ) == PackageManager.PERMISSION_GRANTED;
     }
 
     private DrawingMetadata readMetadata(
@@ -274,7 +290,7 @@ public class IncomingDrawingPlugin extends Plugin {
             name = "drawing";
         }
 
-        name = name.replaceAll("[\\\\/\\p{Cntrl}]", "_").trim();
+        name = name.replaceAll("[\\\\/\\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]", "_").trim();
         if (name.isEmpty()) {
             name = "drawing";
         }
@@ -294,7 +310,11 @@ public class IncomingDrawingPlugin extends Plugin {
             if (extension.length() > 12) {
                 extension = "";
             }
-            name = name.substring(0, 220 - extension.length()) + extension;
+            int end = 220 - extension.length();
+            if (Character.isHighSurrogate(name.charAt(end - 1))) {
+                end--;
+            }
+            name = name.substring(0, end) + extension;
         }
 
         return name;

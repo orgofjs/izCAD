@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import DxfParser from "dxf-viewer/src/parser/DxfParser.js";
 import { DrawingViewer } from "./DrawingViewer";
+import { buildMeasurementGeometry, convertMeasurement, distance } from "./measurementGeometry";
 import { registerSavedDrawingView } from "./savedView";
 
 const state = vi.hoisted(() => ({
@@ -263,6 +265,45 @@ describe("drawing viewer lifecycle", () => {
     viewer.configureMeasurement({ enabled: false, mode: "distance", points: [], snapping: true, entity: null });
     emit("pointerdown", 1, 70, 110); emit("pointerup", 1, 70, 110);
     expect(pick).toHaveBeenCalledTimes(2);
+    viewer.destroy();
+  });
+
+  it("keeps snapped lengths and overlays in model scale across zoom, pan and pixel ratios", async () => {
+    const source = [
+      "0", "SECTION", "2", "HEADER", "9", "$INSUNITS", "70", "4", "0", "ENDSEC",
+      "0", "SECTION", "2", "ENTITIES", "0", "LINE", "8", "0",
+      "10", "10050", "20", "19990", "11", "10150", "21", "19990",
+      "0", "ENDSEC", "0", "EOF",
+    ].join("\n");
+    const geometry = buildMeasurementGeometry(new DxfParser().parseSync(source));
+    state.load.mockImplementation(async () => { state.current.parsedDxf = { izcadMeasurement: geometry }; });
+    const pick = vi.fn();
+    const viewer = new DrawingViewer({} as HTMLElement, undefined, pick);
+    const { canvas, camera } = state.current;
+    Object.assign(canvas, { width: 800, height: 400 });
+    canvas.getBoundingClientRect = () => ({ left: 20, top: 10, width: 400, height: 200 });
+    state.current.GetOrigin = () => ({ x: 10_000, y: 20_000 });
+    await viewer.load(new File([source], "units.dxf"), vi.fn());
+    Object.assign(camera, { left: -200, right: 200, top: 100, bottom: -100 });
+    camera.position.set(50, -10, 1);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    viewer.configureMeasurement({ enabled: true, mode: "distance", points: [], snapping: true, entity: null });
+    const tap = (x: number) => {
+      for (const type of ["pointerdown", "pointerup"]) {
+        canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, clientX: x, clientY: 110, button: 0 }));
+      }
+    };
+    tap(228);
+    viewer.execute("zoom-in");
+    tap(359);
+    const [start, end] = pick.mock.calls.map(([value]) => value);
+    expect(start.snapped).toBe("endpoint");
+    expect(end.snapped).toBe("endpoint");
+    expect(convertMeasurement(distance(start.point, end.point), viewer.getMeasurementGeometry().units, "m")).toBe(0.1);
+    expect(viewer.projectPoints([start.point, end.point])).toEqual([{ x: 200, y: 100 }, { x: 325, y: 100 }]);
+    tap(365);
+    expect(pick.mock.calls[2][0].snapped).toBeNull();
     viewer.destroy();
   });
 

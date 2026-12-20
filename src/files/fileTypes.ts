@@ -39,9 +39,16 @@ export function detectDrawingFormat(fileName: string): DrawingFormat | null {
     : null;
 }
 
+/** Reject path components and invisible controls that can disguise an extension. */
+export function isSafeDocumentName(name: string): boolean {
+  const trimmed = name.trim();
+  return !!trimmed && trimmed !== "." && trimmed !== ".." &&
+    !/[\\/\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/.test(name);
+}
+
 export function toDrawingFile(file: File): DrawingFile {
   const format = detectDrawingFormat(file.name);
-  if (!format || /[\\/\u0000-\u001f\u007f]/.test(file.name)) {
+  if (!format || !isSafeDocumentName(file.name)) {
     throw new AppError("UNSUPPORTED_FORMAT");
   }
 

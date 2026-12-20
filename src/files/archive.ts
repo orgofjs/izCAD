@@ -45,6 +45,7 @@ export async function openArchive(file: File, signal?: AbortSignal): Promise<Arc
         abortSignal?.removeEventListener("abort", abort);
         worker.onmessage = null;
         worker.onerror = null;
+        worker.onmessageerror = null;
         pending = null;
       };
       const fail = (error: unknown) => { cleanup(); reject(error); };
@@ -55,7 +56,9 @@ export async function openArchive(file: File, signal?: AbortSignal): Promise<Arc
       }, 60000);
       pending = { reject: fail };
       abortSignal?.addEventListener("abort", abort, { once: true });
-      worker.onerror = () => { fail(new ArchiveError("OPEN_FAILED")); close(); };
+      const workerFailure = () => { fail(new ArchiveError("OPEN_FAILED")); close(); };
+      worker.onerror = workerFailure;
+      worker.onmessageerror = workerFailure;
       worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
         if (data.id !== id) return;
         if (data.progress) { onProgress?.(data.progress.done, data.progress.total); return; }
@@ -64,7 +67,11 @@ export async function openArchive(file: File, signal?: AbortSignal): Promise<Arc
         else resolve(data);
       };
       if (abortSignal?.aborted) { abort(); return; }
-      worker.postMessage({ ...message, id });
+      try {
+        worker.postMessage({ ...message, id });
+      } catch {
+        workerFailure();
+      }
     });
   try {
     const reply = await request({ action: "open", file, format, runtimeUrl: new URL(`${import.meta.env.BASE_URL}wasm/libarchive.wasm`, location.href).href }, signal);

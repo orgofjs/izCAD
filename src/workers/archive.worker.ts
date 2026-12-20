@@ -26,8 +26,11 @@ self.onmessage = async ({ data }: MessageEvent<{ id: number; action: "open" | "e
       }
       self.postMessage({ id: data.id, entries });
     } else {
+      const supported = new Set(entries.filter((entry) => entry.supported).map((entry) => entry.path));
+      if (!data.paths.length || data.paths.length > supported.size || data.paths.some((path) => !supported.has(path))) {
+        throw new ArchiveError("OPEN_FAILED");
+      }
       const paths = new Set(data.paths);
-      if (!paths.size || Array.from(paths).some((path) => !entries.some((entry) => entry.path === path && entry.supported))) throw new ArchiveError("OPEN_FAILED");
       const files = format === "rar" ? extractRar(bytes, wasm!, entries, paths, (done, total) => self.postMessage({ id: data.id, progress: { done, total } })) : zipEntries.filter((entry) => paths.has(entry.path)).map((entry, index) => {
         const file = { path: entry.path, data: extractZip(bytes, entry) };
         self.postMessage({ id: data.id, progress: { done: index + 1, total: paths.size } });

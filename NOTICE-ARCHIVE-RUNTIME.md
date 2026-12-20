@@ -1,6 +1,6 @@
 # libarchive-wasm 1.2.0 — packaged runtime provenance
 
-izCAD 2.0 packages the unmodified WebAssembly binary from
+izCAD 2.1 packages the unmodified WebAssembly binary from
 `libarchive-wasm@1.2.0/dist/libarchive.wasm`.
 
 - Upstream tag: https://github.com/ofk/libarchive-wasm/tree/v1.2.0
@@ -40,6 +40,12 @@ The underlying sources are available at these exact release locations:
 - https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz
 - https://github.com/tukaani-project/xz/releases/tag/v5.6.4
 - https://github.com/emscripten-core/emscripten/releases/tag/4.0.5
+
+The two source-only RAR test fixtures in `src/files/__fixtures__/` come
+from [libarchive 3.7.7 tests](https://github.com/libarchive/libarchive/tree/v3.7.7/libarchive/test).
+Their original names are `test_read_format_rar.rar.uu` and
+`test_read_format_rar5_stored.rar.uu`. They are used by Vitest and excluded
+from the app's web assets.
 
 OpenSSL copyright notices:
 

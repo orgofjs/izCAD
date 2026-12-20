@@ -41,11 +41,13 @@ function zipEntries(bytes) {
   return entries;
 }
 
-function entryBytes(archive, entry) {
+function entryBytes(archive, entry, expectedSize) {
+  if (entry.uncompressed !== expectedSize) throw new Error("Unexpected packaged asset size.");
   if (archive.readUInt32LE(entry.offset) !== 0x04034b50) throw new Error("Invalid ZIP local record.");
   const start = entry.offset + 30 + archive.readUInt16LE(entry.offset + 26) + archive.readUInt16LE(entry.offset + 28);
+  if (start + entry.compressed > archive.length) throw new Error("Truncated ZIP data.");
   const compressed = archive.subarray(start, start + entry.compressed);
-  const bytes = entry.method === 0 ? compressed : entry.method === 8 ? inflateRawSync(compressed, { maxOutputLength: entry.uncompressed + 1 }) : null;
+  const bytes = entry.method === 0 ? compressed : entry.method === 8 ? inflateRawSync(compressed, { maxOutputLength: expectedSize + 1 }) : null;
   if (bytes == null || bytes.length !== entry.uncompressed) throw new Error("Unsupported or damaged ZIP entry.");
   return bytes;
 }
@@ -72,12 +74,18 @@ try {
   check("Android artifact contains the local web application", entries.has(`${prefix}index.html`));
   const distRoot = resolve("dist");
   const mismatches = [];
+  const expected = new Set(["cordova.js", "cordova_plugins.js"]);
   for (const file of await filesWithin(distRoot)) {
     const name = relative(distRoot, file).replaceAll("\\", "/");
+    expected.add(name);
     const entry = entries.get(`${prefix}${name}`);
-    if (!entry || sha256(await readFile(file)) !== sha256(entryBytes(archive, entry))) mismatches.push(name);
+    const original = await readFile(file);
+    if (!entry || sha256(original) !== sha256(entryBytes(archive, entry, original.length))) mismatches.push(name);
   }
-  check("Artifact assets match the current production build", mismatches.length === 0, mismatches.slice(0, 8).join(", "));
+  for (const name of entries.keys()) {
+    if (name.startsWith(prefix) && !name.endsWith("/") && !expected.has(name.slice(prefix.length))) mismatches.push(name);
+  }
+  check("Artifact assets match the current production build", expected.has("index.html") && mismatches.length === 0, mismatches.slice(0, 8).join(", "));
   check("Artifact omits JavaScript source maps", ![...entries.keys()].some((name) => name.endsWith(".map")));
   check("Artifact includes the offline DWG runtime", entries.has(`${prefix}wasm/libredwg-web.js`) && entries.has(`${prefix}wasm/libredwg-web.wasm`));
   check("Artifact includes local font and license notices", entries.has(`${prefix}fonts/IzCadSans-Regular.ttf`) && entries.has(`${prefix}licenses/NOTICE.md`) && entries.has(`${prefix}licenses/THIRD_PARTY_LICENSES.md`));
@@ -90,7 +98,7 @@ try {
     if (signatureEntries.length) {
       const javaHome = process.env.JAVA_HOME;
       const jarSigner = javaHome ? resolve(javaHome, "bin", process.platform === "win32" ? "jarsigner.exe" : "jarsigner") : "jarsigner";
-      const signature = spawnSync(jarSigner, ["-verify", archivePath], { encoding: "utf8", windowsHide: true });
+      const signature = spawnSync(jarSigner, ["-J-Duser.language=en", "-J-Duser.country=US", "-verify", archivePath], { encoding: "utf8", windowsHide: true });
       check("AAB cryptographic signature", signature.status === 0 && /jar verified/i.test(signature.stdout ?? "") &&
         !/contains unsigned entries/i.test(`${signature.stdout ?? ""}${signature.stderr ?? ""}`),
         "Run jarsigner -verify on the final signed bundle; verification output is intentionally not printed.");

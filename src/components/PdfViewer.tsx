@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
+import { MAX_PDF_PIXELS, pdfLayout } from "../files/pdfLayout";
 import { useI18n } from "../i18n/I18nProvider";
 import { AppError, type LoadingPhase, type ViewerHandle } from "../types/drawing";
 
@@ -18,11 +19,13 @@ export const PdfViewer = forwardRef<ViewerHandle, Props>(function PdfViewer(
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderRef = useRef<RenderTask | null>(null);
+  const pageRef = useRef<PDFPageProxy | null>(null);
   const callbacksRef = useRef({ onProgress, onReady, onError });
   callbacksRef.current = { onProgress, onReady, onError };
   const readyRef = useRef(false);
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1);
+  const [pageInput, setPageInput] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [width, setWidth] = useState(0);
   const [rendering, setRendering] = useState(true);
@@ -54,6 +57,7 @@ export const PdfViewer = forwardRef<ViewerHandle, Props>(function PdfViewer(
     readyRef.current = false;
     setDocument(null);
     setPage(1);
+    setPageInput(null);
     setZoom(1);
     setRendering(true);
     const fail = (error: AppError) => {
@@ -73,26 +77,29 @@ export const PdfViewer = forwardRef<ViewerHandle, Props>(function PdfViewer(
       loading = pdfjs.getDocument({
         data, cMapUrl: `${assetRoot}cmaps/`, cMapPacked: true,
         standardFontDataUrl: `${assetRoot}standard_fonts/`, wasmUrl: `${assetRoot}wasm/`, iccUrl: `${assetRoot}iccs/`,
+        canvasMaxAreaInBytes: MAX_PDF_PIXELS * 4,
         enableXfa: false,
       });
       loading.onPassword = () => {
         fail(new AppError("PDF_PASSWORD_REQUIRED"));
-        void loading?.destroy();
+        void loading?.destroy().catch(() => undefined);
       };
       const pdf = await loading.promise;
-      if (!active) { void loading.destroy(); return; }
+      if (!active || failed) return;
       callbacksRef.current.onProgress("prepare", 0, pdf.numPages);
       setDocument(pdf);
     })().catch((error: unknown) => fail(new AppError("PDF_OPEN_FAILED", undefined, { cause: error })));
     return () => {
       active = false;
       renderRef.current?.cancel();
+      pageRef.current = null;
       void loading?.destroy().catch(() => undefined);
     };
   }, [file]);
 
   useEffect(() => {
-    if (!document || !canvasRef.current || width <= 0) return;
+    const availableWidth = width - 36; // Horizontal padding of .pdf-scroll
+    if (!document || !canvasRef.current || availableWidth <= 0) return;
     let active = true;
     let task: RenderTask | null = null;
     const previous = renderRef.current;
@@ -100,17 +107,20 @@ export const PdfViewer = forwardRef<ViewerHandle, Props>(function PdfViewer(
     void (async () => {
       // Cancellation finishes asynchronously; never reuse the canvas concurrently.
       await previous?.promise.catch(() => undefined);
+      if (!active) return;
       const pdfPage = await document.getPage(page);
       if (!active || !canvasRef.current) return;
+      if (pageRef.current !== pdfPage) {
+        pageRef.current?.cleanup();
+        pageRef.current = pdfPage;
+      }
       const base = pdfPage.getViewport({ scale: 1 });
-      const scale = Math.max(0.05, (width - 36) / base.width) * zoom;
+      const { scale, pixelRatio, canvasWidth, canvasHeight } =
+        pdfLayout(base, availableWidth, zoom, globalThis.devicePixelRatio);
       const viewport = pdfPage.getViewport({ scale });
-      const pixelRatio = Math.min(globalThis.devicePixelRatio || 1, 2,
-        Math.sqrt(12_000_000 / (viewport.width * viewport.height)),
-        8192 / Math.max(viewport.width, viewport.height));
       const canvas = canvasRef.current;
-      canvas.width = Math.max(1, Math.floor(viewport.width * pixelRatio));
-      canvas.height = Math.max(1, Math.floor(viewport.height * pixelRatio));
+      canvas.width = canvasWidth;
+      canvas.height = canvasHeight;
       canvas.style.width = `${viewport.width}px`;
       canvas.style.height = `${viewport.height}px`;
       task = pdfPage.render({ canvas, viewport, transform: [pixelRatio, 0, 0, pixelRatio, 0, 0], background: "#ffffff" });
@@ -140,8 +150,20 @@ export const PdfViewer = forwardRef<ViewerHandle, Props>(function PdfViewer(
         <button type="button" onClick={() => changePage(page - 1)} disabled={!document || page <= 1} aria-label={t("pdfPreviousPage")}>‹</button>
         <label>
           <span>{t("pdfPage")}</span>
-          <input type="number" min={1} max={document?.numPages ?? 1} value={page}
-            disabled={!document} onChange={(event) => { if (event.target.value) changePage(Number(event.target.value)); }} />
+          <input type="number" min={1} max={document?.numPages ?? 1} value={pageInput ?? page}
+            disabled={!document} onFocus={(event) => event.currentTarget.select()}
+            onChange={(event) => setPageInput(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setPageInput(null);
+              }
+            }}
+            onBlur={(event) => {
+              if (pageInput !== null) changePage(event.currentTarget.valueAsNumber);
+              setPageInput(null);
+            }} />
           <span>/ {document?.numPages ?? "—"}</span>
         </label>
         <button type="button" onClick={() => changePage(page + 1)} disabled={!document || page >= document.numPages} aria-label={t("pdfNextPage")}>›</button>

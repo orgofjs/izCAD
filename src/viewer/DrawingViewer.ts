@@ -16,6 +16,7 @@ import { installXclipRendering } from "./xclipRendering";
 import {
   DEFAULT_VIEWER_OVERLAY_RESERVE,
   fitPaddingForViewport,
+  measurementFit,
 } from "./viewerLayout";
 import {
   nearestEntity, nearestSnap,
@@ -77,10 +78,12 @@ export class DrawingViewer {
     if (!canPick || !this.measurement?.enabled || !this.ready) return;
     const canvas = this.viewer.GetCanvas();
     const rect = canvas.getBoundingClientRect();
-    const v = new Vector3((event.clientX - rect.left) * 2 / rect.width - 1, -(event.clientY - rect.top) * 2 / rect.height + 1, 0).unproject(this.viewer.GetCamera());
     const origin = this.viewer.GetOrigin();
-    let point: DrawingPoint = { x: v.x + origin.x, y: v.y + origin.y };
+    if (!origin || !rect.width || !rect.height) return;
     const camera = this.viewer.GetCamera();
+    const v = new Vector3((event.clientX - rect.left) * 2 / rect.width - 1, -(event.clientY - rect.top) * 2 / rect.height + 1, 0).unproject(camera);
+    let point: DrawingPoint = { x: v.x + origin.x, y: v.y + origin.y };
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
     const tolerance = 18 * (camera.right - camera.left) / camera.zoom / rect.width;
     const snapped = this.measurement.snapping && this.measurement.mode !== "object" ? nearestSnap(this.geometry.snaps, point, tolerance) : null;
     if (snapped) point = { x: snapped.x, y: snapped.y };
@@ -286,9 +289,11 @@ export class DrawingViewer {
   }
 
   projectPoints(points: readonly DrawingPoint[]): DrawingPoint[] {
+    if (!points.length) return [];
     const camera = this.viewer.GetCamera(), origin = this.viewer.GetOrigin();
-    const canvas = this.viewer.GetCanvas();
-    const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
+    // Use the same CSS rectangle for projection and picking, independent of the pixel ratio.
+    const { width, height } = this.viewer.GetCanvas().getBoundingClientRect();
+    if (!origin || !width || !height) return [];
     return points.map((point) => {
       const v = new Vector3(point.x - origin.x, point.y - origin.y, 0).project(camera);
       return { x: (v.x + 1) * width / 2, y: (1 - v.y) * height / 2 };
@@ -349,6 +354,16 @@ export class DrawingViewer {
     const shell = canvas.closest?.<HTMLElement>(".viewer-shell") ?? canvas.parentElement?.parentElement;
     const header = shell?.querySelector<HTMLElement>(".viewer-header")?.getBoundingClientRect();
     const toolbar = shell?.querySelector<HTMLElement>(".viewer-toolbar")?.getBoundingClientRect();
+    const panel = this.measurement?.enabled && shell?.querySelector<HTMLElement>(".measurement-panel");
+    if (panel && viewportBounds) {
+      const view = measurementFit(bounds, viewportBounds, panel.getBoundingClientRect(), header, toolbar);
+      if (view) {
+        this.viewer.SetView(new Vector3(view.x - origin.x, view.y - origin.y, 0), view.width);
+        this.viewer.Render();
+        this.onViewChanged?.();
+        return;
+      }
+    }
     const reserve = Math.max(
       DEFAULT_VIEWER_OVERLAY_RESERVE,
       header && viewportBounds ? header.bottom - viewportBounds.top + 8 : 0,

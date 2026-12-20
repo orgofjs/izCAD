@@ -13,6 +13,7 @@ kesilmemesi için merkeze ve güvenli alana yerleştirilmelidir.
 Uygulamanın gerçek Android kaynakları aşağıdaki klasörlere üretilmiştir:
 
 ```text
+android/app/src/main/res/mipmap-ldpi/
 android/app/src/main/res/mipmap-mdpi/
 android/app/src/main/res/mipmap-hdpi/
 android/app/src/main/res/mipmap-xhdpi/

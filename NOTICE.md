@@ -10,7 +10,7 @@ uygulamasıdır.
 - Gizlilik politikası ve yasal bilgiler:
   https://sites.google.com/view/izcad-gp-pp/ana-sayfa
 - İletişim: tepukmenajeri@gmail.com
-- Uygulama sürümü: 2.0
+- Uygulama sürümü: 2.1
 
 ## Ana lisans
 
@@ -20,16 +20,18 @@ dosyasındadır.
 
 ## Üçüncü taraf bileşenleri
 
-Tam bileşen listesi ve lisans eşlemesi `THIRD_PARTY_LICENSES.md` dosyasındadır.
-Projeyle birlikte dağıtılan ilgili lisans metinleri:
+Çalışma zamanı bileşenlerinin lisansları `THIRD_PARTY_LICENSES.md` dosyasında
+listelenir. Aşağıdaki bildirimler uygulamadaki `licenses/` dizinine kopyalanır.
 
 - `LICENSE`
 - `LICENSE-APACHE-2.0.txt`
 - `LICENSE-CAPACITOR-MIT.txt`
+- `LICENSE-CAPACITOR-BROWSER-MIT.txt`
 - `LICENSE-DXF-PARSER-MIT.txt`
 - `LICENSE-FONT-OFL-1.1.txt`
 - `LICENSE-MPL-2.0.txt`
 - `LICENSE-REACT-MIT.txt`
+- `LICENSE-RUNTIME-DEPENDENCIES.txt`
 - `LICENSE-THREE-MIT.txt`
 - `LICENSE-FFLATE-MIT.txt`
 - `LICENSE-PDFJS-THIRD-PARTY.txt`
@@ -50,6 +52,9 @@ PDF.js varlıklarının özgün lisans dosyaları ayrıca kendi `pdfjs/cmaps`,
 birlikte gelen Liberation fontlarının GPL-2.0 ve font istisnası, CAD için
 kullanılan IzCadSans fontunun SIL OFL 1.1 lisansından farklıdır. Bu font
 dosyaları kendi lisansları altında ayrı bileşenler olarak dağıtılır.
+
+Android uygulaması, Apache Software Foundation tarafından geliştirilen
+Apache Cordova Android'i içerir (https://cordova.apache.org/).
 
 Bu bildirim, herhangi bir üçüncü taraf markasının izCAD'i desteklediği veya
 onayladığı anlamına gelmez.

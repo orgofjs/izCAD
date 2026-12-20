@@ -1,4 +1,4 @@
-import { detectDrawingFormat, MAX_ARCHIVE_FILE_BYTES, MAX_DRAWING_FILE_BYTES } from "./fileTypes";
+import { detectDrawingFormat, isSafeDocumentName, MAX_ARCHIVE_FILE_BYTES, MAX_DRAWING_FILE_BYTES } from "./fileTypes";
 import type { DrawingFormat } from "../types/drawing";
 
 export const ARCHIVE_LIMITS = {
@@ -32,14 +32,16 @@ export function throwIfArchiveAborted(signal?: AbortSignal): void {
 
 /** Archive names are always relative to a new library folder. */
 export function normalizeArchivePath(name: string): string {
-  if (!name || name.length > 2048 || /^[\\/]/.test(name) || /[\u0000-\u001f\u007f:]/.test(name)) {
+  if (!name || name.length > 2048 || /^[\\/]/.test(name) || name.includes(":")) {
     throw new ArchiveError("INVALID_PATH");
   }
   const parts = name.replace(/\\/g, "/").split("/")
     .filter((part) => part !== "" && part !== ".")
-    .map((part) => part.normalize("NFC").trim().replace(/\s+/g, " "));
-  if (parts.length === 0 || parts.length > ARCHIVE_LIMITS.depth ||
-      parts.some((part) => part === ".." || part === "." || !part || part.length > 220)) {
+    .map((part) => {
+      if (!isSafeDocumentName(part)) throw new ArchiveError("INVALID_PATH");
+      return part.normalize("NFC").trim().replace(/\s+/g, " ");
+    });
+  if (parts.length === 0 || parts.length > ARCHIVE_LIMITS.depth || parts.some((part) => part.length > 220)) {
     throw new ArchiveError("INVALID_PATH");
   }
   return parts.join("/");
@@ -55,11 +57,12 @@ export function archiveEntry(path: string, size: number, directory = false, regu
   };
 }
 
-export function validateArchiveEntries(entries: readonly ArchiveEntry[]): void {
-  if (entries.length > ARCHIVE_LIMITS.entries) throw new ArchiveError("LIMIT_EXCEEDED");
+/** Check each header as it is read without rescanning earlier archive entries. */
+export function createArchiveValidator() {
   let total = 0;
   const names = new Set<string>();
-  for (const entry of entries) {
+  return (entry: ArchiveEntry): void => {
+    if (names.size >= ARCHIVE_LIMITS.entries) throw new ArchiveError("LIMIT_EXCEEDED");
     const path = normalizeArchivePath(entry.path).toLocaleLowerCase("en-US");
     if (names.has(path)) throw new ArchiveError("INVALID_PATH");
     names.add(path);
@@ -68,5 +71,9 @@ export function validateArchiveEntries(entries: readonly ArchiveEntry[]): void {
     }
     if (!entry.directory) total += entry.size;
     if (total > ARCHIVE_LIMITS.expandedBytes) throw new ArchiveError("LIMIT_EXCEEDED");
-  }
+  };
+}
+
+export function validateArchiveEntries(entries: readonly ArchiveEntry[]): void {
+  entries.forEach(createArchiveValidator());
 }

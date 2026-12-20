@@ -7,6 +7,7 @@ import {
   distance,
   installMeasurementPreparation,
   measuredAngle,
+  measurementUnits,
   nearestEntity,
   nearestSnap,
   pathLength,
@@ -56,12 +57,28 @@ describe("measurement calculations", () => {
     expect(unitFromInsunits(4)).toBe("mm");
     expect(unitFromInsunits(6)).toBe("m");
     expect(unitFromInsunits(0)).toBe("drawing");
+    expect(unitFromInsunits(" 5 ")).toBe("cm");
+    expect(unitFromInsunits(true)).toBe("drawing");
+    expect(unitFromInsunits([4])).toBe("drawing");
+  });
+
+  it("preserves the selected target when correcting a drawing unit and resets it for unscaled drawings", () => {
+    const initial = measurementUnits("drawing");
+    const scaled = measurementUnits("mm", initial.display);
+    expect(scaled).toEqual({ source: "mm", display: "mm" });
+    const converted = measurementUnits(scaled.source, "m");
+    const corrected = measurementUnits("cm", converted.display);
+    expect(corrected).toEqual({ source: "cm", display: "m" });
+    expect(convertMeasurement(100, corrected.source, corrected.display)).toBe(1);
+    expect(measurementUnits("drawing", corrected.display)).toEqual(initial);
+    expect(measurementUnits("in")).toEqual({ source: "in", display: "in" });
   });
 
   it("measures angles with the middle point as the vertex and handles degenerate arms", () => {
     expect(measuredAngle([{ x: 1, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 1 }])).toBe(90);
     expect(measuredAngle([{ x: 1e200, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 1e200 }])).toBe(90);
     expect(measuredAngle([{ x: -1, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 0 }])).toBe(180);
+    expect(measuredAngle([{ x: 1, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 1e-10 }])).toBeCloseTo(1e-10 * 180 / Math.PI, 12);
     expect(measuredAngle([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 0 }])).toBeNull();
     expect(measuredAngle([])).toBeNull();
   });

@@ -17,7 +17,7 @@ import { LoadingScreen } from "../components/LoadingScreen";
 import { ViewerToolbar } from "../components/ViewerToolbar";
 import { MeasurementPanel } from "../components/MeasurementPanel";
 import type { MeasurementPick } from "../viewer/DrawingViewer";
-import type { MeasurementGeometry, MeasurementSettings, MeasurementUnit } from "../viewer/measurementGeometry";
+import { MAX_MEASUREMENT_POINTS, measurementUnits, type MeasurementGeometry, type MeasurementSettings } from "../viewer/measurementGeometry";
 import { dispatchBackNavigation, useBackNavigation } from "./backNavigation";
 import { version } from "../../package.json";
 import { convertDwgToDxf } from "../dwg/convertDwg";
@@ -97,9 +97,8 @@ export function App() {
   const [libraryNotice, setLibraryNotice] = useState(false);
   const [incomingArchive, setIncomingArchive] = useState<File | null>(null);
   const [measurement, setMeasurement] = useState<MeasurementSettings>(emptyMeasurement);
-  const [measurementGeometry, setMeasurementGeometry] = useState<MeasurementGeometry | null>(null);
-  const [sourceUnit, setSourceUnit] = useState<MeasurementUnit>("drawing");
-  const [displayUnit, setDisplayUnit] = useState<MeasurementUnit>("drawing");
+  const [measurementLimited, setMeasurementLimited] = useState(false);
+  const [units, setUnits] = useState(() => measurementUnits("drawing"));
   const [measurementFeedback, setMeasurementFeedback] = useState<string | null>(null);
   const viewerRef = useRef<ViewerHandle>(null);
   const requestIdRef = useRef(0);
@@ -120,7 +119,8 @@ export function App() {
     pendingImportRef.current = null;
     setLibraryNotice(false);
     setMeasurement(emptyMeasurement);
-    setMeasurementGeometry(null);
+    setMeasurementLimited(false);
+    setUnits(measurementUnits("drawing"));
     setMeasurementFeedback(null);
     setIncomingArchive(null);
 
@@ -392,15 +392,14 @@ export function App() {
   }, []);
 
   const handleMeasurementReady = useCallback((geometry: MeasurementGeometry) => {
-    setMeasurementGeometry(geometry);
-    setSourceUnit(geometry.units);
-    setDisplayUnit(geometry.units);
+    setMeasurementLimited(geometry.limited);
+    setUnits(measurementUnits(geometry.units));
   }, []);
   const handleMeasurementPick = useCallback((pick: MeasurementPick) => {
     setMeasurement((current) => {
       if (!current.enabled) return current;
       if (current.mode === "object") return { ...current, entity: pick.entity, points: [] };
-      const limit = current.mode === "distance" ? 2 : current.mode === "angle" ? 3 : 256;
+      const limit = current.mode === "distance" ? 2 : current.mode === "angle" ? 3 : MAX_MEASUREMENT_POINTS;
       const points = current.points.length >= limit && limit <= 3 ? [] : current.points;
       if (points.length >= limit) return current;
       return { ...current, points: [...points, pick.point], entity: null };
@@ -522,15 +521,6 @@ export function App() {
               >
                 {t("privacyAndLicenses")}
               </a>
-              <span aria-hidden="true">•</span>
-              <a
-                href="https://github.com/orgofjs/izCAD"
-                target="_blank"
-                rel="noreferrer"
-                onClick={openExternalLink}
-              >
-                {t("sourceCode")}
-              </a>
             </nav>
             <p className="version-copy">{t("appVersion")} {version.replace(/\.0$/, "")}</p>
           </section>
@@ -586,11 +576,18 @@ export function App() {
         canMeasure={state.drawing.format !== "pdf"}
         measuring={measurement.enabled}
         onMeasure={() => setMeasurement((current) => ({ ...current, enabled: !current.enabled }))} />
-      {measurement.enabled && state.drawing.format !== "pdf" ? <MeasurementPanel settings={measurement} geometry={measurementGeometry}
-        sourceUnit={sourceUnit} displayUnit={displayUnit} feedback={measurementFeedback}
+      {measurement.enabled && state.drawing.format !== "pdf" ? <MeasurementPanel settings={measurement} limited={measurementLimited}
+        units={units} onUnits={setUnits} feedback={measurementFeedback}
         onSettings={(settings) => { setMeasurement(settings); setMeasurementFeedback(null); }}
-        onSourceUnit={(unit) => { setSourceUnit(unit); setDisplayUnit(unit); }} onDisplayUnit={setDisplayUnit} /> : null}
-      {libraryNotice ? <div className="library-notice" role="status">{t("librarySaveFailed")}</div> : null}
+      /> : null}
+      {libraryNotice && (
+        <div className="library-notice viewer-save-notice">
+          <span role="status">{t("librarySaveFailed")}</span>
+          <button type="button" className="icon-button" aria-label={t("dismissNotice")} onClick={() => setLibraryNotice(false)}>
+            <CloseIcon />
+          </button>
+        </div>
+      )}
     </>
     );
   }

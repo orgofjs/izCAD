@@ -6,6 +6,7 @@ import {
 import {
   detectDrawingFormat,
   fileSizeLimit,
+  isSafeDocumentName,
   validateDrawingFileSize,
 } from "../files/fileTypes";
 import { AppError } from "../types/drawing";
@@ -49,13 +50,27 @@ interface IncomingDrawingPlugin {
 export const incomingDrawingPlugin =
   registerPlugin<IncomingDrawingPlugin>("IncomingDrawing");
 
+function isContentUri(uri: string): boolean {
+  // Capacitor maps the provider and its path to a local WebView URL. Avoid
+  // dot segments that URL normalization would resolve outside that provider.
+  if (!/^content:\/\/[^/?#]+(?:[/?]|$)/.test(uri) || /[\\#\u0000-\u001f\u007f]/.test(uri)) {
+    return false;
+  }
+  return !uri.split("?", 1)[0].split("/").some((part) => /^(?:\.|%2e){1,2}$/i.test(part));
+}
+
 async function readLocalBlob(response: Response, limit: number): Promise<Blob> {
   const declaredSize = response.headers.get("content-length");
   if (declaredSize && /^\d+$/.test(declaredSize)) {
-    validateDrawingFileSize(Number(declaredSize), limit);
+    try {
+      validateDrawingFileSize(Number(declaredSize), limit);
+    } catch (error) {
+      await response.body?.cancel().catch(() => undefined);
+      throw error;
+    }
   }
   if (!response.body) {
-    return response.blob();
+    throw new AppError("FILE_READ_FAILED");
   }
 
   const reader = response.body.getReader();
@@ -88,8 +103,9 @@ export async function readIncomingDrawingFile(
   }
   if (
     !drawing.id ||
-    !/^(?:content:\/\/|file:\/\/|blob:|data:)/i.test(drawing.uri) ||
-    /[\\/\u0000-\u001f\u007f]/.test(drawing.name)
+    !isContentUri(drawing.uri) ||
+    !isSafeDocumentName(drawing.name) ||
+    !Number.isSafeInteger(drawing.size) || drawing.size < -1
   ) {
     throw new AppError("FILE_READ_FAILED");
   }
@@ -98,7 +114,7 @@ export async function readIncomingDrawingFile(
     validateDrawingFileSize(drawing.size, fileSizeLimit(format));
   }
   const localUrl = Capacitor.convertFileSrc(drawing.uri);
-  const response = await fetch(localUrl, { signal, cache: "no-store" });
+  const response = await fetch(localUrl, { signal, cache: "no-store", redirect: "error" });
   if (!response.ok) {
     throw new AppError("FILE_READ_FAILED",
       `Incoming drawing could not be read (${response.status}).`);

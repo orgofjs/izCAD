@@ -16,6 +16,8 @@ describe("drawing library names", () => {
     expect(isValidEntryName("floor/plan")).toBe(false);
     expect(isValidEntryName("floor\u0000plan")).toBe(false);
     expect(isValidEntryName("floor\nplan")).toBe(false);
+    expect(isValidEntryName("plan\u202efdp.dwg")).toBe(false);
+    expect(isValidEntryName("Çizim مخطط.dwg")).toBe(true);
   });
 
   it("keeps drawing extensions when making a unique name", () => {

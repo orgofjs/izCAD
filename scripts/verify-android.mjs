@@ -105,7 +105,14 @@ const androidWebRoot = resolve(
 const requiredPackagedNotices = [
   "LICENSE",
   "LICENSE-APACHE-2.0.txt",
+  "LICENSE-CAPACITOR-BROWSER-MIT.txt",
+  "LICENSE-CAPACITOR-MIT.txt",
+  "LICENSE-DXF-PARSER-MIT.txt",
+  "LICENSE-FONT-OFL-1.1.txt",
   "LICENSE-MPL-2.0.txt",
+  "LICENSE-REACT-MIT.txt",
+  "LICENSE-RUNTIME-DEPENDENCIES.txt",
+  "LICENSE-THREE-MIT.txt",
   "LICENSE-FFLATE-MIT.txt",
   "LICENSE-PDFJS-THIRD-PARTY.txt",
   "LICENSE-LIBARCHIVE-WASM-MIT.txt",
@@ -145,13 +152,20 @@ check(
 check(
   "Play target and compile SDK",
   /compileSdkVersion\s*=\s*36\b/.test(variables) && /targetSdkVersion\s*=\s*36\b/.test(variables),
-  "Google Play app updates require target API 36 from August 31, 2026.",
+  "This build targets and compiles against API 36.",
 );
 check(
-  "Release version 2.0",
-  /versionName\s+"2\.0"/.test(appGradle) && packageJson.version === "2.0.0" &&
-    (/versionCode\s+4\b/.test(appGradle) || /IZCAD_VERSION_CODE/.test(appGradle) && /orElse\('4'\)/.test(appGradle)),
-  "Package version must be 2.0.0; Android versionName 2.0 and default versionCode 4 (override above the highest Play code).",
+  "Release version 2.1",
+  /versionName\s+"2\.1"/.test(appGradle) && packageJson.version === "2.1.0" &&
+    (/versionCode\s+5\b/.test(appGradle) || /IZCAD_VERSION_CODE/.test(appGradle) && /orElse\('5'\)/.test(appGradle)),
+  "Expected package 2.1.0, Android versionName 2.1 and default versionCode 5.",
+);
+check(
+  "Verified Gradle 8.14.9 wrapper and pinned distribution",
+  hash(await readFile("android/gradle/wrapper/gradle-wrapper.jar")) === "ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0" &&
+    /^distributionSha256Sum=a74b0d619ee5e00f660528209c00d653b176ff2bdd98f449573c5817c74cb8ff$/m
+      .test(await readFile("android/gradle/wrapper/gradle-wrapper.properties", "utf8")),
+  "Compare both files against https://gradle.org/release-checksums/ before invoking Gradle.",
 );
 check(
   "Stable application identity",
@@ -188,6 +202,7 @@ check(
 check(
   "Production WebView security",
   capacitorConfig.android?.webContentsDebuggingEnabled === false && capacitorConfig.android?.allowMixedContent === false &&
+    capacitorConfig.android?.loggingBehavior === "none" &&
     !capacitorConfig.server?.url && /debuggable\s+false/.test(appGradle),
   "Release uses bundled local assets, disables WebView debugging and mixed content, and is not debuggable.",
 );
@@ -229,6 +244,13 @@ check(
     /android:mimeType="application\/vnd\.rar"/.test(manifest),
   "The main activity must advertise CAD, PDF, ZIP and RAR ACTION_VIEW support.",
 );
+check(
+  "Incoming documents use explicit read grants",
+  /android:scheme="content"/.test(manifest) && !/android:scheme="file"/.test(manifest) &&
+    /checkUriPermission\(/.test(incomingDrawingPlugin) &&
+    /FLAG_GRANT_READ_URI_PERMISSION/.test(incomingDrawingPlugin) && !/SCHEME_FILE/.test(incomingDrawingPlugin),
+  "Only accept content URIs with a document read grant.",
+);
 
 const distRoot = resolve("dist");
 let distFiles = [];
@@ -250,6 +272,19 @@ check(
   mismatches.length ? `Run npm run android:sync. Stale/missing packaged files: ${mismatches.slice(0, 8).join(", ")}` : "Run npm run android:sync to produce and copy the current build.",
 );
 const packagedFiles = await exists(androidWebRoot) ? await filesWithin(androidWebRoot) : [];
+const expectedFiles = new Set(distFiles.map((file) => relative(distRoot, file)));
+const unexpected = packagedFiles.map((file) => relative(androidWebRoot, file))
+  .filter((name) => !expectedFiles.has(name) && !["cordova.js", "cordova_plugins.js"].includes(name));
+const privateNames = /^(?:\.env(?:\..*)?|\.npmrc|google-services\.json|service-account.*\.json|.*-firebase-adminsdk-.*\.json|(?:keystore|signing|local|key)\.properties)$/i;
+const privateExtensions = /\.(?:keystore|jks|pfx|p12|pem|pk8|key|apk|aab|dwg|dxf|pdf|zip|rar|bak)$/i;
+for (const name of expectedFiles) {
+  if (privateNames.test(name.split(/[\\/]/).pop()) || privateExtensions.test(name)) unexpected.push(name);
+}
+check(
+  "No stale or private files in Android web assets",
+  unexpected.length === 0,
+  "Check public/ for private material and run npm run android:sync. Unexpected files: " + unexpected.slice(0, 8).join(", "),
+);
 check(
   "No release source maps",
   ![...distFiles, ...packagedFiles].some((path) => path.endsWith(".map")),
@@ -268,6 +303,16 @@ check(
   "Synced web application",
   await exists(webIndexPath),
   "Run npm run android:sync after changing web code.",
+);
+const packagedIndex = await exists(webIndexPath) ? await readFile(webIndexPath, "utf8") : "";
+// Vite HTML-escapes apostrophes in generated meta attributes.
+const contentPolicy = packagedIndex.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/i)?.[1]
+  ?.replaceAll("&#39;", "'").split(";").map((directive) => directive.trim()) ?? [];
+check(
+  "Local content policy",
+  contentPolicy.includes("connect-src 'self' blob:") &&
+    contentPolicy.includes("script-src 'self' 'wasm-unsafe-eval'") && contentPolicy.includes("object-src 'none'"),
+  "The release must restrict scripts and requests to local assets.",
 );
 check(
   "Offline drawing font",
@@ -312,9 +357,10 @@ check(
 check(
   "Android open-source notices",
   await Promise.all(
-    requiredPackagedNotices.map((fileName) =>
-      exists(resolve(androidWebRoot, "licenses", fileName)),
-    ),
+    requiredPackagedNotices.map(async (fileName) => {
+      const packaged = resolve(androidWebRoot, "licenses", fileName);
+      return await exists(packaged) && hash(await readFile(packaged)) === hash(await readFile(fileName));
+    }),
   ).then((results) => results.every(Boolean)),
   "Run npm run android:sync to package the required license notices.",
 );

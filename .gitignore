@@ -14,10 +14,25 @@ android/captures/
 android/.cxx/
 *.apk
 *.aab
+/android/app/release/
+/android/app/debug/
 
 # Signing credentials and service configuration
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.pk8
+.env
+.env.*
+!.env.example
+.npmrc
+key.properties
+signing.properties
+service-account*.json
+*-firebase-adminsdk-*.json
 keystore.properties
 google-services.json
 /izCADkeystore/
@@ -25,10 +40,27 @@ google-services.json
 # Local caches and inspection files
 .npm-cache/
 .inspection/
+coverage/
+
+# npm run dev/build copies these from locked dependencies and root notices.
+/public/pdfjs/
+/public/licenses/
+/public/wasm/libarchive.wasm
+/public/wasm/libredwg-web.js
+/public/wasm/libredwg-web.wasm
 
 # Local-only project material
 /Rules/
 /tests/
+*.dwg
+*.dxf
+*.dwl
+*.dwl2
+*.bak
+*.pdf
+*.zip
+*.rar
 /GITHUB_YAYIN_REHBERI.md
 /KALAN_ISLER_VE_UYGULAMA_YOL_HARITASI.md
 /PLAY_DATA_SAFETY.md
+/PLAY_RELEASE_*.md

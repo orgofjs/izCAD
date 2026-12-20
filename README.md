@@ -53,7 +53,12 @@ içeriğini değiştirme, not ekleme veya düzenlenmiş CAD dosyası kaydetme ö
 yoktur. PDF üzerinde ölçüm yapılmaz. Çizim Kitaplığı özgün DXF/DWG/PDF ve arşiv
 dosyalarını cihazda saklar; arşivden yalnızca desteklenen CAD/PDF dosyaları çıkarılır.
 Şifreli veya çok parçalı arşivler ve şifreli PDF bu sürümde desteklenmez.
-Ölçü birimi bilinmeyen dosyalarda kullanıcı çizimin birimini seçmelidir.
+Ölçüm panelinde **Çizim birimi** dosyadaki bir koordinatın ölçeğini,
+**Gösterim birimi** ise sonuçta kullanılacak birimi belirler. Birim dosyada
+tanımlı değilse önce gerçek çizim birimini seçin. Yanlış bir ölçek seçimi
+ölçümün tamamını etkiler. 3.000 × 4.000 mm bir dikdörtgeni metre cinsinden
+ölçtüğünüzde köşegen 5 m, çevre 14 m ve alan 12 m² olmalıdır. Açı her zaman
+dereceyle gösterilir. Panel açıkken **Ekrana sığdır** çizimi boş alana yerleştirir.
 Elips ve eşit olmayan ölçekle dönüştürülmüş eğriler yaklaşık olarak işaretlenir.
 
 DWG formatının çok sayıda sürümü ve üreticiye özel nesnesi bulunduğu için her
@@ -65,7 +70,7 @@ bozuk nesneler kontrollü bir hata oluşturabilir.
 - React 19 ve TypeScript
 - Vite
 - Capacitor Android
-- Capacitor Browser (yalnızca kullanıcı yasal/kaynak bağlantısına dokunduğunda)
+- Capacitor Browser (kullanıcı Gizlilik ve lisanslar bağlantısına dokunduğunda)
 - dxf-viewer ve Three.js
 - `@mlightcad/libredwg-web@0.7.9`
 - Web Worker ve WebAssembly
@@ -78,7 +83,7 @@ gerçekleşir.
 
 ### Gereksinimler
 
-- Node.js 22 veya üzeri
+- Node.js 22.x (en az 22.13) veya 24 ve üzeri
 - npm
 - Android Studio
 - Android SDK 36
@@ -89,7 +94,7 @@ gerçekleşir.
 ```powershell
 git clone https://github.com/orgofjs/izCAD.git
 cd izCAD
-npm.cmd install
+npm.cmd ci
 npm.cmd run android:prepare
 ```
 
@@ -99,10 +104,16 @@ Ardından `android/` klasörünü Android Studio ile açıp bir cihaz veya emül
 ### Test ve kaynak doğrulama
 
 ```powershell
-npm.cmd test
-npm.cmd run build
-npm.cmd run android:verify
+npm.cmd run check
+npm.cmd audit
+.\android\gradlew.bat -p android :app:testDebugUnitTest :app:lintRelease
 ```
+
+`npm run check` testleri çalıştırır, web uygulamasını derler, Android'e
+kopyalar ve paket içeriğini denetler. `npm run dev` ve `npm run build`,
+`public/pdfjs/`, `public/licenses/` ve [WASM dosyalarını](public/wasm/README.md)
+sabitlenmiş bağımlılıklardan ve kökteki bildirimlerden üretir.
+Lisans değişikliklerini kök dosyalarda yapın.
 
 ### Debug APK
 
@@ -124,7 +135,6 @@ izCAD kişisel veri toplamaz veya paylaşmaz. Seçilen çizimler yalnızca cihaz
 üzerinde işlenir.
 
 - [Gizlilik politikası](https://sites.google.com/view/izcad-gp-pp/ana-sayfa)
-- [Play Data Safety hazırlığı](PLAY_DATA_SAFETY.md)
 
 ### Lisans
 
@@ -184,7 +194,12 @@ drawings, add annotations or save modified CAD files. PDFs have no measurement
 tools. The library keeps original DXF/DWG/PDF and archive files on the device;
 archive extraction imports supported CAD/PDF documents only. Encrypted or
 multipart archives and password-protected PDFs are not supported in this version.
-Users must select the drawing unit when it is unspecified. Ellipse lengths and
+**Drawing unit** specifies the scale of the file coordinates. **Show in** controls
+the output unit. If the file has no known unit, select the actual drawing unit
+before converting. A 3,000 × 4,000 mm rectangle should have a diagonal of 5 m,
+a perimeter of 14 m and an area of 12 m². Angles are in degrees. With the
+measurement panel open, **Fit to screen** uses the remaining drawing area.
+Ellipse lengths and
 nonuniformly scaled curves are marked approximate.
 
 DWG has many versions and vendor-specific objects, so complete rendering of
@@ -196,7 +211,7 @@ produce a controlled error.
 - React 19 and TypeScript
 - Vite
 - Capacitor Android
-- Capacitor Browser (only when the user opens a legal/source link)
+- Capacitor Browser (when the user opens Privacy & licenses)
 - dxf-viewer and Three.js
 - `@mlightcad/libredwg-web@0.7.9`
 - Web Workers and WebAssembly
@@ -209,7 +224,7 @@ device.
 
 ### Requirements
 
-- Node.js 22 or newer
+- Node.js 22.x (at least 22.13) or 24 and newer
 - npm
 - Android Studio
 - Android SDK 36
@@ -220,7 +235,7 @@ device.
 ```powershell
 git clone https://github.com/orgofjs/izCAD.git
 cd izCAD
-npm.cmd install
+npm.cmd ci
 npm.cmd run android:prepare
 ```
 
@@ -230,10 +245,15 @@ emulator.
 ### Tests and source verification
 
 ```powershell
-npm.cmd test
-npm.cmd run build
-npm.cmd run android:verify
+npm.cmd run check
+npm.cmd audit
+.\android\gradlew.bat -p android :app:testDebugUnitTest :app:lintRelease
 ```
+
+`npm run check` runs tests, builds the web app, syncs Android and verifies
+the assets. Both `npm run dev` and `npm run build` generate `public/pdfjs/`,
+`public/licenses/` and [WASM files](public/wasm/README.md) from pinned packages
+and root notices. Edit license files at the project root.
 
 ### Debug APK
 
@@ -256,7 +276,6 @@ only on the device and may be retained in the app-private Drawing Library
 until the user deletes them, clears app data, or uninstalls the application.
 
 - [Privacy policy](https://sites.google.com/view/izcad-gp-pp/ana-sayfa)
-- [Play Data Safety preparation](PLAY_DATA_SAFETY.md)
 
 ### License
 

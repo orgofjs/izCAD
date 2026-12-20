@@ -1,8 +1,8 @@
-import { detectDrawingFormat, fileSizeLimit, isArchiveFormat } from "../files/fileTypes";
+import { detectDrawingFormat, fileSizeLimit, isArchiveFormat, isSafeDocumentName } from "../files/fileTypes";
 import { archiveEntry, normalizeArchivePath, throwIfArchiveAborted, validateArchiveEntries, type ExtractedArchiveFile } from "../files/archiveRules";
 import type { DrawingFormat } from "../types/drawing";
 
-// Retain the installed app's database and schema when upgrading to 2.0.
+// Retain the installed app's database and schema across upgrades.
 const DATABASE_NAME = "izcad-drawing-library";
 const DATABASE_VERSION = 1;
 const ENTRY_STORE = "entries";
@@ -161,9 +161,7 @@ export function normalizeEntryName(name: string): string {
 
 export function isValidEntryName(name: string): boolean {
   const normalized = normalizeEntryName(name);
-  return normalized.length > 0 && normalized.length <= MAX_NAME_LENGTH &&
-    normalized !== "." && normalized !== ".." &&
-    !/[\\/\u0000-\u001f\u007f]/.test(name);
+  return normalized.length <= MAX_NAME_LENGTH && isSafeDocumentName(name);
 }
 
 function nameKey(name: string): string {

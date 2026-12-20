@@ -15,6 +15,13 @@ public class IncomingDrawingNameTest {
     @Test
     public void replacesUnsafeProviderNameCharacters() {
         assertEquals("folder_plan_.dxf", IncomingDrawingPlugin.normalizeDrawingName("folder/plan\u0000.dxf", null, "application/dxf"));
+        assertEquals("Çizim_fdp.dwg", IncomingDrawingPlugin.normalizeDrawingName("Çizim\u202efdp.dwg", null, null));
+    }
+
+    @Test
+    public void keepsUnicodePairsIntactWhenTruncatingLongProviderNames() {
+        String prefix = "x".repeat(215);
+        assertEquals(prefix + ".pdf", IncomingDrawingPlugin.normalizeDrawingName(prefix + "📄plan.pdf", null, null));
     }
 
     @Test

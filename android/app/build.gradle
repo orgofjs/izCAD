@@ -1,9 +1,9 @@
 apply plugin: 'com.android.application'
 
 // Override this for the next unused code in Play Console without changing source.
-def releaseVersionCode = providers.gradleProperty('IZCAD_VERSION_CODE').orElse('4').get()
-if (!(releaseVersionCode ==~ /[1-9][0-9]*/) || releaseVersionCode.toLong() <= 3 || releaseVersionCode.toLong() > 2100000000) {
-    throw new GradleException('IZCAD_VERSION_CODE must be an integer from 4 to 2100000000, greater than every code already uploaded to Play Console.')
+def releaseVersionCode = providers.gradleProperty('IZCAD_VERSION_CODE').orElse('5').get()
+if (!(releaseVersionCode ==~ /[1-9][0-9]{0,9}/) || releaseVersionCode.toLong() < 5 || releaseVersionCode.toLong() > 2100000000) {
+    throw new GradleException('IZCAD_VERSION_CODE must be an integer from 5 to 2100000000, greater than every code already uploaded to Play Console.')
 }
 
 // Never commit credentials. Android Studio can also sign the unsigned release bundle.
@@ -24,7 +24,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode releaseVersionCode.toInteger()
-        versionName "2.0"
+        versionName "2.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

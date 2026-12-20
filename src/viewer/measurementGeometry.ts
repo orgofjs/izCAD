@@ -3,7 +3,10 @@ import { parseDxfXclip } from "../dwg/xclipMetadata";
 import type { DrawingBounds, DrawingPoint } from "./savedView";
 
 export type MeasurementMode = "distance" | "path" | "area" | "angle" | "object";
-export type MeasurementUnit = "drawing" | "mm" | "cm" | "m" | "in" | "ft";
+export const MAX_MEASUREMENT_POINTS = 256;
+export const physicalUnits = ["mm", "cm", "m", "in", "ft"] as const;
+export type MeasurementUnit = "drawing" | (typeof physicalUnits)[number];
+export type MeasurementUnits = { source: MeasurementUnit; display: MeasurementUnit };
 export type SnapPoint = DrawingPoint & { kind: "endpoint" | "midpoint" | "center" };
 export type MeasurableEntity = {
   kind: string;
@@ -90,10 +93,17 @@ export function measuredAngle(points: readonly DrawingPoint[]): number | null {
   const v = { x: b.x - vertex.x, y: b.y - vertex.y };
   const uLength = Math.hypot(u.x, u.y), vLength = Math.hypot(v.x, v.y);
   if (!Number.isFinite(uLength) || !Number.isFinite(vLength) || uLength === 0 || vLength === 0) return null;
-  return Math.acos(Math.min(1, Math.max(-1, u.x / uLength * (v.x / vLength) + u.y / uLength * (v.y / vLength)))) * 180 / Math.PI;
+  const ux = u.x / uLength, uy = u.y / uLength;
+  const vx = v.x / vLength, vy = v.y / vLength;
+  return Math.atan2(Math.abs(ux * vy - uy * vx), ux * vx + uy * vy) * 180 / Math.PI;
 }
 export function unitFromInsunits(code: unknown): MeasurementUnit {
+  if (typeof code !== "number" && (typeof code !== "string" || !/^\d+$/.test(code.trim()))) return "drawing";
   return ({ 1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m" } as Record<number, MeasurementUnit>)[Number(code)] ?? "drawing";
+}
+/** Keep an existing conversion target when correcting the drawing scale. */
+export function measurementUnits(source: MeasurementUnit, display: MeasurementUnit = source): MeasurementUnits {
+  return { source, display: source === "drawing" || display === "drawing" ? source : display };
 }
 export const UNIT_METERS: Record<MeasurementUnit, number> = { drawing: 1, mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048 };
 export function convertMeasurement(value: number, source: MeasurementUnit, target: MeasurementUnit, area = false): number {

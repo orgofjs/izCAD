@@ -5,6 +5,7 @@ import {
   getFileExtension,
   isArchiveFormat,
   isCadFormat,
+  isSafeDocumentName,
   MAX_ARCHIVE_FILE_BYTES,
   MAX_DRAWING_FILE_BYTES,
   replaceExtension,
@@ -40,6 +41,14 @@ describe("drawing file types", () => {
     expect(detectDrawingFormat("  drawing.DWG  ")).toBe("dwg");
     expect(() => toDrawingFile(new File(["cad"], "folder/drawing.dxf")))
       .toThrow("UNSUPPORTED_FORMAT");
+  });
+
+  it("keeps Unicode names but rejects controls that can disguise file types", () => {
+    expect(isSafeDocumentName("Proje Çizimi – مخطط.dwg")).toBe(true);
+    for (const name of ["a\u202Efdp.dwg", "\u2066plan.pdf", "a\u2028b.zip", "a\u0085b.rar"]) {
+      expect(isSafeDocumentName(name)).toBe(false);
+      expect(() => toDrawingFile(new File(["drawing"], name))).toThrow("UNSUPPORTED_FORMAT");
+    }
   });
 
   it("rejects empty drawings before parsing or saving them", () => {

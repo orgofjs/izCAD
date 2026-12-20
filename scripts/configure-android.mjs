@@ -49,11 +49,13 @@ manifest = replaceRequired(manifest, /<application\b[^>]*>/, (tag) => {
 }, "offline application manifest");
 
 let gradle = await readFile(gradlePath, "utf8");
-gradle = replaceRequired(gradle, /versionName\s+"[^"]+"/, 'versionName "2.0"', "Android version name");
+const { version } = JSON.parse(await readFile(resolve("package.json"), "utf8"));
+const versionName = version.replace(/\.0$/, "");
+gradle = replaceRequired(gradle, /versionName\s+"[^"]+"/, 'versionName "' + versionName + '"', "Android version name");
 // Existing builds keep their release-code override and optional signing settings.
-gradle = gradle.replace(/versionCode\s+([0-3])\b/, "versionCode 4");
+gradle = gradle.replace(/versionCode\s+[0-4]\b/, "versionCode 5");
 
 await writeFile(variablesPath, variables, "utf8");
 await writeFile(manifestPath, manifest, "utf8");
 await writeFile(gradlePath, gradle, "utf8");
-console.log("Android 2.0 configured: API 26+, target/compile API 36, offline permissions, private library backup disabled.");
+console.log("Android " + versionName + " configured: API 26+, target/compile API 36, offline permissions, private library backup disabled.");

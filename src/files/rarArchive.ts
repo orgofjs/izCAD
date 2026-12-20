@@ -1,5 +1,5 @@
 import { ArchiveReader, type LibarchiveWasm } from "libarchive-wasm";
-import { archiveEntry, ARCHIVE_LIMITS, ArchiveError, normalizeArchivePath, validateArchiveEntries, type ArchiveEntry } from "./archiveRules";
+import { archiveEntry, ArchiveError, createArchiveValidator, normalizeArchivePath, type ArchiveEntry } from "./archiveRules";
 
 function reader(bytes: Uint8Array, wasm: LibarchiveWasm): ArchiveReader {
   if (!wasm) throw new ArchiveError("OPEN_FAILED");
@@ -24,13 +24,15 @@ export function validateRarSignature(bytes: Uint8Array): void {
 export function rarEntries(bytes: Uint8Array, wasm: LibarchiveWasm): ArchiveEntry[] {
   const archive = reader(bytes, wasm);
   const result: ArchiveEntry[] = [];
+  const validate = createArchiveValidator();
   try {
     for (const entry of archive.entries()) {
-      if (result.length >= ARCHIVE_LIMITS.entries) throw new ArchiveError("LIMIT_EXCEEDED");
       if (entry.isEncrypted()) throw new ArchiveError("ENCRYPTED");
-      result.push(archiveEntry(entry.getPathname(), entry.getSize(), entry.getFiletype() === "Directory",
-        entry.getFiletype() === "File" && !entry.getHardlinkTarget() && !entry.getSymlinkTarget()));
-      validateArchiveEntries(result);
+      const type = entry.getFiletype();
+      const item = archiveEntry(entry.getPathname(), entry.getSize(), type === "Directory",
+        type === "File" && !entry.getHardlinkTarget() && !entry.getSymlinkTarget());
+      validate(item);
+      result.push(item);
     }
     if (archive.hasEncryptedData()) throw new ArchiveError("ENCRYPTED");
     if (wasm.error_string(archive.archive)) throw new ArchiveError("OPEN_FAILED");
@@ -41,12 +43,15 @@ export function rarEntries(bytes: Uint8Array, wasm: LibarchiveWasm): ArchiveEntr
 export function extractRar(bytes: Uint8Array, wasm: LibarchiveWasm, entries: ArchiveEntry[], paths: Set<string>, progress?: (done: number, total: number) => void): Array<{ path: string; data: Uint8Array<ArrayBuffer> }> {
   const archive = reader(bytes, wasm);
   const result: Array<{ path: string; data: Uint8Array<ArrayBuffer> }> = [];
+  const byPath = new Map(entries.map((entry) => [entry.path, entry]));
   try {
     for (const entry of archive.entries()) {
       const path = normalizeArchivePath(entry.getPathname());
       if (!paths.has(path)) continue;
-      const expected = entries.find((item) => item.path === path)!;
+      const expected = byPath.get(path);
       if (entry.isEncrypted()) throw new ArchiveError("ENCRYPTED");
+      if (!expected || entry.getSize() !== expected.size || entry.getFiletype() !== "File" ||
+          entry.getHardlinkTarget() || entry.getSymlinkTarget()) throw new ArchiveError("OPEN_FAILED");
       const output = new Uint8Array(expected.size);
       let read = 0;
       // Read in bounded chunks. The package's single readData(size) API can return a short read.

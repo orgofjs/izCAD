@@ -14,6 +14,7 @@ const config: CapacitorConfig = {
     },
   },
   android: {
+    loggingBehavior: "none",
     minWebViewVersion: 64,
     allowMixedContent: false,
     captureInput: true,
