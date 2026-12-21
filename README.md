@@ -18,7 +18,6 @@
 
 ## Türkçe
 
-
 izCAD, Android cihazlarda DXF ve DWG çizimlerini tamamen çevrimdışı açmak ve
 görüntülemek için geliştirilmiş açık kaynak bir CAD görüntüleyicidir. Uygulama
 çizimleri düzenlemez, değiştirmez veya bir sunucuya göndermez.
@@ -114,8 +113,9 @@ npm.cmd audit
 `npm run check` testleri çalıştırır, web uygulamasını derler, Android'e
 kopyalar ve paket içeriğini denetler. `npm run dev` ve `npm run build`,
 `public/pdfjs/`, `public/licenses/` ve [WASM dosyalarını](public/wasm/README.md)
-sabitlenmiş bağımlılıklardan ve kökteki bildirimlerden üretir.
-Lisans değişikliklerini kök dosyalarda yapın.
+sabitlenmiş bağımlılıklardan, [LICENSE](LICENSE) dosyasından ve
+[licenses/](licenses/) klasöründen üretir. Yazı tipinin yanındaki lisans
+kopyası da derleme sırasında oluşturulur.
 
 ### Debug APK
 
@@ -144,7 +144,7 @@ Copyright (C) 2026 İZ
 
 izCAD, yalnızca GNU General Public License version 3
 ([GPL-3.0-only](LICENSE)) koşullarıyla yayımlanır. Üçüncü taraf bildirimleri
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) dosyasındadır.
+[THIRD_PARTY_LICENSES.md](licenses/THIRD_PARTY_LICENSES.md) dosyasındadır.
 
 APK dağıtılırken aynı sürüme ait kaynak kodu ve LibreDWG'nin karşılık gelen
 kaynak kodu da erişilebilir tutulmalıdır.
@@ -160,7 +160,6 @@ olduğunuz küçük bir dosya kullanın.
 ---
 
 ## English
-
 
 izCAD is an open-source Android viewer designed to open and display DXF and
 DWG drawings entirely offline. It does not edit drawings, modify files, or
@@ -256,8 +255,9 @@ npm.cmd audit
 
 `npm run check` runs tests, builds the web app, syncs Android and verifies
 the assets. Both `npm run dev` and `npm run build` generate `public/pdfjs/`,
-`public/licenses/` and [WASM files](public/wasm/README.md) from pinned packages
-and root notices. Edit license files at the project root.
+`public/licenses/` and [WASM files](public/wasm/README.md) from pinned packages,
+the root [LICENSE](LICENSE) and [licenses/](licenses/). The build also places
+a copy of the font license beside the font.
 
 ### Debug APK
 
@@ -287,7 +287,7 @@ Copyright (C) 2026 İZ
 
 izCAD is released exclusively under the GNU General Public License version 3
 ([GPL-3.0-only](LICENSE)). Third-party notices are available in
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+[THIRD_PARTY_LICENSES.md](licenses/THIRD_PARTY_LICENSES.md).
 
 When an APK is distributed, the matching izCAD source and corresponding
 LibreDWG source must remain available.

@@ -18,6 +18,6 @@ that worker. The binary identifies itself as
 matching source tree, local changes and toolchain against the binary.
 
 The archive worker uses libarchive for RAR files. See
-[archive sources](../../NOTICE-ARCHIVE-RUNTIME.md) and
-[third-party notices](../../THIRD_PARTY_LICENSES.md). Both files are also
+[archive sources](../../licenses/NOTICE-ARCHIVE-RUNTIME.md) and
+[third-party notices](../../licenses/THIRD_PARTY_LICENSES.md). Both files are also
 packaged in the app's `licenses/` directory.

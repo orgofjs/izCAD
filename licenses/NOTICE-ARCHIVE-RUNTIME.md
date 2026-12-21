@@ -26,8 +26,8 @@ license file. The maintainer's explicit MIT text is retained from this pinned
 repository commit:
 https://github.com/ofk/libarchive-wasm/blob/1d04437e404ffad8b3a490abb36234dbdff59afa/LICENSE
 
-License texts and library-source copyright notices are included in the root
-`LICENSE-*` files and in the app's offline `licenses/` assets. The BLAKE2 code
+License texts and library-source copyright notices are included in the
+`licenses/LICENSE-*` files and in the app's offline `licenses/` assets. The BLAKE2 code
 in libarchive is used under its Apache-2.0 option. The linked liblzma library
 uses 0BSD; XZ's separately licensed command line programs and scripts are not
 linked into this runtime.

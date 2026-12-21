@@ -1,5 +1,8 @@
 * text=auto
 android/gradlew text eol=lf
+android/capacitor.settings.gradle text eol=lf
+android/app/capacitor.build.gradle text eol=lf
+android/app/src/main/AndroidManifest.xml text eol=lf
 *.bat text eol=crlf
 *.uu text eol=lf
 *.jar binary

@@ -3,8 +3,9 @@
 Uygulama sürümü 2.1
 
 Bu belge, izCAD Android uygulamasının çalışma zamanında kullanılan başlıca
-üçüncü taraf bileşenleri listeler. Kaynak dizinindeki lisans metinleri
-uygulamayla birlikte çevrimdışı `licenses/` dizininde dağıtılır.
+üçüncü taraf bileşenleri listeler. Proje kökündeki `LICENSE` dosyası ve
+`licenses/` klasöründeki bildirimler uygulamada çevrimdışı erişim için
+`licenses/` dizininde paketlenir.
 
 ## Çalışma zamanı bileşenleri
 
@@ -132,7 +133,9 @@ yanında paketlenir:
 PDF.js'in standart Liberation fontları için GPL-2.0 ve font istisnası
 metni uygulamadaki `pdfjs/standard_fonts/LICENSE_LIBERATION` dosyasında
 yer alır. CAD çizimlerinde kullanılan IzCadSans fontunun OFL 1.1 lisansı
-`fonts/LICENSE-LIBERATION-SANS.txt` dosyasındadır.
+[LICENSE-FONT-OFL-1.1.txt](LICENSE-FONT-OFL-1.1.txt) dosyasındadır. Derleme
+sırasında bu metin ayrıca fontun yanına `fonts/LICENSE-LIBERATION-SANS.txt`
+adıyla kopyalanır.
 
 ## Arşiv WebAssembly derlemesi
 

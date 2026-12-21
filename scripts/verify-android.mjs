@@ -31,6 +31,10 @@ async function exists(path) {
   }
 }
 
+async function matchesSource(packaged, source) {
+  return await exists(packaged) && hash(await readFile(packaged)) === hash(await readFile(source));
+}
+
 const variablesPath = resolve("android", "variables.gradle");
 const manifestPath = resolve(
   "android",
@@ -276,9 +280,15 @@ const expectedFiles = new Set(distFiles.map((file) => relative(distRoot, file)))
 const unexpected = packagedFiles.map((file) => relative(androidWebRoot, file))
   .filter((name) => !expectedFiles.has(name) && !["cordova.js", "cordova_plugins.js"].includes(name));
 const privateNames = /^(?:\.env(?:\..*)?|\.npmrc|google-services\.json|service-account.*\.json|.*-firebase-adminsdk-.*\.json|(?:keystore|signing|local|key)\.properties)$/i;
+const privateDocs = /^(?:CHANGELOG|PRIVACY_POLICY|PLAY_RELEASE_.*|PLAY_DATA_SAFETY|GITHUB_YAYIN_REHBERI|KALAN_ISLER_VE_UYGULAMA_YOL_HARITASI)\.md$/i;
 const privateExtensions = /\.(?:keystore|jks|pfx|p12|pem|pk8|key|apk|aab|dwg|dxf|pdf|zip|rar|bak)$/i;
 for (const name of expectedFiles) {
-  if (privateNames.test(name.split(/[\\/]/).pop()) || privateExtensions.test(name)) unexpected.push(name);
+  const parts = name.split(/[\\/]/);
+  const file = parts.at(-1);
+  if (parts.some((part) => part.toLowerCase() === "local-docs") ||
+      privateNames.test(file) || privateDocs.test(file) || privateExtensions.test(file)) {
+    unexpected.push(name);
+  }
 }
 check(
   "No stale or private files in Android web assets",
@@ -344,22 +354,21 @@ check(
   "Run npm run android:sync to copy the offline converter.",
 );
 check(
-  "Android drawing font",
-  await exists(
-    resolve(
-      androidWebRoot,
-      "fonts",
-      "IzCadSans-Regular.ttf",
+  "Android drawing font and license",
+  await exists(resolve(androidWebRoot, "fonts", "IzCadSans-Regular.ttf")) &&
+    await matchesSource(
+      resolve(androidWebRoot, "fonts", "LICENSE-LIBERATION-SANS.txt"),
+      resolve("licenses", "LICENSE-FONT-OFL-1.1.txt"),
     ),
-  ),
-  "Run npm run android:sync to copy the offline drawing font.",
+  "Run npm run android:sync to copy the offline drawing font and its license.",
 );
 check(
   "Android open-source notices",
   await Promise.all(
-    requiredPackagedNotices.map(async (fileName) => {
+    requiredPackagedNotices.map((fileName) => {
       const packaged = resolve(androidWebRoot, "licenses", fileName);
-      return await exists(packaged) && hash(await readFile(packaged)) === hash(await readFile(fileName));
+      const source = fileName === "LICENSE" ? resolve(fileName) : resolve("licenses", fileName);
+      return matchesSource(packaged, source);
     }),
   ).then((results) => results.every(Boolean)),
   "Run npm run android:sync to package the required license notices.",

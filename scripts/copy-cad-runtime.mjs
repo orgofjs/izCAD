@@ -131,11 +131,11 @@ async function readNotice(path) {
 }
 
 for (const [notice, originals] of Object.entries(packageNotices)) {
-  const bundledText = await readNotice(notice);
+  const bundledText = await readNotice(resolve("licenses", notice));
   for (const original of originals) {
     const upstream = await readNotice(resolve("node_modules", original));
     if (!upstream || !bundledText.includes(upstream)) {
-      throw new Error(`Review ${notice} against ${original} before packaging.`);
+      throw new Error(`Review licenses/${notice} against ${original} before packaging.`);
     }
   }
 }
@@ -143,10 +143,16 @@ for (const [notice, originals] of Object.entries(packageNotices)) {
 await Promise.all(
   distributableLicenseFiles.map((fileName) =>
     copyFile(
-      resolve(fileName),
+      fileName === "LICENSE" ? resolve(fileName) : resolve("licenses", fileName),
       resolve(licenseDestinationDirectory, fileName),
     ),
   ),
+);
+
+// Keep the original notice beside the font as well as in the app's license list.
+await copyFile(
+  resolve("licenses", "LICENSE-FONT-OFL-1.1.txt"),
+  resolve("public", "fonts", "LICENSE-LIBERATION-SANS.txt"),
 );
 
 console.log(

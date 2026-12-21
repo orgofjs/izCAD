@@ -42,14 +42,20 @@ google-services.json
 .inspection/
 coverage/
 
-# npm run dev/build copies these from locked dependencies and root notices.
+# Generated from locked dependencies, LICENSE and licenses/ during dev/build.
 /public/pdfjs/
 /public/licenses/
+/public/fonts/LICENSE-LIBERATION-SANS.txt
 /public/wasm/libarchive.wasm
+/public/wasm/libdxfrw-web.js
+/public/wasm/libdxfrw.wasm
 /public/wasm/libredwg-web.js
 /public/wasm/libredwg-web.wasm
 
 # Local-only project material
+/local-docs/
+/CHANGELOG.md
+/PRIVACY_POLICY.md
 /Rules/
 /tests/
 *.dwg

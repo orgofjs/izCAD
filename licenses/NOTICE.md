@@ -15,12 +15,12 @@ uygulamasıdır.
 ## Ana lisans
 
 izCAD kaynak kodu ve dağıtılan uygulama, GNU General Public License version 3
-koşulları altında, yalnızca GPL-3.0-only olarak yayımlanır. Tam metin `LICENSE`
-dosyasındadır.
+koşulları altında, yalnızca GPL-3.0-only olarak yayımlanır. Tam metin proje
+kökündeki `LICENSE` dosyasında ve uygulamada `licenses/LICENSE` yolundadır.
 
 ## Üçüncü taraf bileşenleri
 
-Çalışma zamanı bileşenlerinin lisansları `THIRD_PARTY_LICENSES.md` dosyasında
+Çalışma zamanı bileşenlerinin lisansları [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) dosyasında
 listelenir. Aşağıdaki bildirimler uygulamadaki `licenses/` dizinine kopyalanır.
 
 - `LICENSE`
